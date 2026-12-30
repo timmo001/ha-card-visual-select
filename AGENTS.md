@@ -15,7 +15,7 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 
 ## Rules
 
-- These move real motors. Send only what the person clearly meant: once, when a drag is let go, and never from a tap, a scroll, an arrow key on an option or the card editor's preview.
+- These move real motors. Send only what the person clearly meant: once, when a drag is let go, and never from a tap, a scroll, an arrow key or the card editor's preview.
 - Never try a change on a real home: use a throwaway Home Assistant with template covers.
 - Tests cover what could break unnoticed: position to angle, requests that aren't confirmed, and every way a command was once sent by accident.
 

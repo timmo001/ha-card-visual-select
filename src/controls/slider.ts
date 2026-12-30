@@ -2,7 +2,8 @@
  * A slider for a real motor. It reports every move, and sends once, when a
  * drag is let go. A tap or a click sends nothing. A mouse can drag from
  * anywhere on it. A finger or a pen has to start on the knob, whatever in its
- * slot has `data-knob`: the rest scrolls the page.
+ * slot has `data-knob`: the rest scrolls the page. The arrow keys only change
+ * what's shown: Enter, Space or leaving the slider sends it, Escape doesn't.
  *
  * What it looks like is up to its slot.
  *
@@ -16,7 +17,6 @@ const DRAG_FROM = 6;
 
 /** A finger that lands this soon after a scroll is stopping it. */
 const SCROLL_REST = 250;
-const KEYS_REST = 600;
 
 /** When each part of the page last scrolled. */
 const scrolls = new WeakMap<EventTarget, number>();
@@ -90,8 +90,7 @@ export class VisualCardsSlider extends LitElement {
 
   private _drag?: Drag;
 
-  private _keyTimer?: ReturnType<typeof setTimeout>;
-
+  /** Where the arrow keys are: shown, not sent. */
   private _keyValue?: number;
 
   constructor() {
@@ -130,8 +129,7 @@ export class VisualCardsSlider extends LitElement {
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._cancel();
-    clearTimeout(this._keyTimer);
-    this._keyValue = undefined;
+    this._dropKeys();
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -152,6 +150,7 @@ export class VisualCardsSlider extends LitElement {
 
     if (changed.has("disabled") && this.disabled) {
       this._cancel();
+      this._dropKeys();
     }
   }
 
@@ -317,10 +316,15 @@ export class VisualCardsSlider extends LitElement {
       ["End", 100],
     ]);
 
-    if (ev.key === "Escape" && this._keyValue !== undefined) {
-      clearTimeout(this._keyTimer);
-      this._keyValue = undefined;
-      this._fire("slider-moved");
+    if (ev.key === "Escape") {
+      this._dropKeys();
+
+      return;
+    }
+
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      this._sendKeys();
 
       return;
     }
@@ -334,12 +338,16 @@ export class VisualCardsSlider extends LitElement {
     ev.preventDefault();
     this._keyValue = clampPercent(wanted);
     this._fire("slider-moved", this._keyValue);
-    clearTimeout(this._keyTimer);
-    this._keyTimer = setTimeout(this._sendKeys, KEYS_REST);
   };
 
+  private _dropKeys() {
+    if (this._keyValue !== undefined) {
+      this._keyValue = undefined;
+      this._fire("slider-moved");
+    }
+  }
+
   private _sendKeys = () => {
-    clearTimeout(this._keyTimer);
     const value = this._keyValue;
     this._keyValue = undefined;
 
