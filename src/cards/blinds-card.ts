@@ -88,7 +88,7 @@ const LAYOUTS: Layout[] = ["drawing", "sliders", "compact"];
 const TICKS = [5, 20, 35, 50, 65, 80, 95];
 
 /** How far the knob on a drawing travels, of the drawing's height. */
-const KNOB_TRAVEL = 0.66;
+const KNOB_TRAVEL = 0.68;
 
 @customElement("blinds-card")
 export class BlindsCard extends LitElement {
