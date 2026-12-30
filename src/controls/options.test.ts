@@ -128,7 +128,7 @@ describe("a double tap", () => {
     expect(actions).toBe(0);
   });
 
-  it("counts once for a second after the pick is confirmed", async () => {
+  it("counts once for a second, however soon the pick is confirmed", async () => {
     button("Two").click();
     await vi.advanceTimersByTimeAsync(50);
     await report("Two");
@@ -138,10 +138,26 @@ describe("a double tap", () => {
     expect(callService).toHaveBeenCalledTimes(1);
     expect(actions).toBe(0);
 
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(100);
     button("Two").click();
 
     expect(callService).toHaveBeenCalledTimes(1);
     expect(actions).toBe(1);
+  });
+
+  it("runs the picked option's action once", async () => {
+    button("One").click();
+    await vi.advanceTimersByTimeAsync(150);
+    button("One").click();
+
+    expect(actions).toBe(1);
+  });
+
+  it("doesn't hold back another try after a pick that sprang back", async () => {
+    button("Two").click();
+    await vi.advanceTimersByTimeAsync(5_000);
+    button("Two").click();
+
+    expect(callService).toHaveBeenCalledTimes(2);
   });
 });

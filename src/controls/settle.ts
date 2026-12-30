@@ -6,8 +6,8 @@
 
 const CONFIRM_WITHIN = 5_000;
 
-/** Another tap this soon after a pick was still part of it. */
-const PICK_REST = 1_000;
+/** Another press this soon after the first was still part of it. */
+const PRESS_REST = 1_000;
 
 /** Motors can take this long to report anything at all. */
 const FIRST_REPORT_WITHIN = 15_000;
@@ -23,7 +23,7 @@ export class PendingPick {
 
   private _from?: string;
 
-  private _last?: { option: string; ended: number };
+  private _last?: { option: string; at: number };
 
   private _timer?: ReturnType<typeof setTimeout>;
 
@@ -33,16 +33,31 @@ export class PendingPick {
     this.clear();
     this.option = option;
     this._from = from;
-    this._timer = setTimeout(() => this.clear(), CONFIRM_WITHIN);
+    this._timer = setTimeout(() => this.failed(option), CONFIRM_WITHIN);
+    this.pressed(option);
     this._changed();
   }
 
-  /** Whether a tap on this option is one too many: a double tap, say. */
+  /** An option was picked, or its action was run. */
+  public pressed(option: string): void {
+    this._last = { option, at: performance.now() };
+  }
+
+  /** Whether a press on this option is one too many: a double tap, say. */
   public isRepeat(option: string): boolean {
-    return this.option === undefined
-      ? this._last?.option === option &&
-          performance.now() - this._last.ended < PICK_REST
-      : this.option === option;
+    return (
+      this.option === option ||
+      (this._last?.option === option &&
+        performance.now() - this._last.at < PRESS_REST)
+    );
+  }
+
+  /** It can be picked again at once. */
+  public failed(option: string): void {
+    if (this.option === option) {
+      this._last = undefined;
+      this.clear();
+    }
   }
 
   /** Any new state is the answer, whether it's the picked option or not. */
@@ -56,7 +71,6 @@ export class PendingPick {
     clearTimeout(this._timer);
 
     if (this.option !== undefined) {
-      this._last = { option: this.option, ended: performance.now() };
       this.option = undefined;
       this._changed();
     }

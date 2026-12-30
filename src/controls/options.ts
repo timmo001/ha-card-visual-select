@@ -244,6 +244,7 @@ export class VisualCardsOptions extends LitElement {
       if (option !== (this._pending.option ?? this._stateObj?.state)) {
         this._send(option);
       } else if (this.config.selected_tap_action) {
+        this._pending.pressed(option);
         runAction(this, this.config.entity, this.config.selected_tap_action);
       }
     }
@@ -302,7 +303,7 @@ export class VisualCardsOptions extends LitElement {
         { option },
         { entity_id: this.config.entity }
       )
-      .catch(() => this._pending.clear());
+      .catch(() => this._pending.failed(option));
   }
 
   static override styles = css`
