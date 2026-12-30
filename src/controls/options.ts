@@ -233,7 +233,7 @@ export class VisualCardsOptions extends LitElement {
   private _click = (ev: Event & { currentTarget: HTMLElement }) => {
     const { option } = ev.currentTarget.dataset;
 
-    if (option !== undefined) {
+    if (option !== undefined && !this._pending.isRepeat(option)) {
       if (option !== (this._pending.option ?? this._stateObj?.state)) {
         this._send(option);
       } else if (this.config.selected_tap_action) {
@@ -282,9 +282,7 @@ export class VisualCardsOptions extends LitElement {
   private _send(option: string) {
     const current = this._stateObj?.state;
 
-    if (current === undefined || option === current) {
-      this._pending.clear();
-
+    if (current === undefined) {
       return;
     }
 

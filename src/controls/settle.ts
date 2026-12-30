@@ -6,6 +6,9 @@
 
 const CONFIRM_WITHIN = 5_000;
 
+/** Another tap this soon after a pick was still part of it. */
+const PICK_REST = 1_000;
+
 /** Motors can take this long to report anything at all. */
 const FIRST_REPORT_WITHIN = 15_000;
 
@@ -22,6 +25,8 @@ export class PendingPick {
 
   private _from?: string;
 
+  private _last?: { option: string; ended: number };
+
   private _timer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly _changed: () => void) {}
@@ -32,6 +37,14 @@ export class PendingPick {
     this._from = from;
     this._timer = setTimeout(() => this.clear(), CONFIRM_WITHIN);
     this._changed();
+  }
+
+  /** Whether a tap on this option is one too many: a double tap, say. */
+  public isRepeat(option: string): boolean {
+    return this.option === undefined
+      ? this._last?.option === option &&
+          performance.now() - this._last.ended < PICK_REST
+      : this.option === option;
   }
 
   /** Any new state is the answer, whether it's the picked option or not. */
@@ -45,6 +58,7 @@ export class PendingPick {
     clearTimeout(this._timer);
 
     if (this.option !== undefined) {
+      this._last = { option: this.option, ended: performance.now() };
       this.option = undefined;
       this._changed();
     }

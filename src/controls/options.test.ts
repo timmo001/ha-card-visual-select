@@ -29,6 +29,11 @@ const hassWith = (state: string): HomeAssistant => {
   };
 };
 
+const report = async (state: string) => {
+  options.hass = hassWith(state);
+  await options.updateComplete;
+};
+
 const button = (option: string) => {
   const found = options.renderRoot.querySelector(`[data-option="${option}"]`);
 
@@ -100,5 +105,43 @@ describe("a tap", () => {
 
     expect(actions).toBe(1);
     expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the old option while the new one is pending", () => {
+    button("Two").click();
+    button("One").click();
+
+    expect(callService).toHaveBeenCalledTimes(2);
+    expect(actions).toBe(0);
+  });
+});
+
+describe("a double tap", () => {
+  it("counts once while the pick is pending", async () => {
+    button("Two").click();
+    await vi.advanceTimersByTimeAsync(150);
+    button("Two").click();
+    await vi.advanceTimersByTimeAsync(3_000);
+    button("Two").click();
+
+    expect(callService).toHaveBeenCalledTimes(1);
+    expect(actions).toBe(0);
+  });
+
+  it("counts once for a second after the pick is confirmed", async () => {
+    button("Two").click();
+    await vi.advanceTimersByTimeAsync(50);
+    await report("Two");
+    await vi.advanceTimersByTimeAsync(900);
+    button("Two").click();
+
+    expect(callService).toHaveBeenCalledTimes(1);
+    expect(actions).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(200);
+    button("Two").click();
+
+    expect(callService).toHaveBeenCalledTimes(1);
+    expect(actions).toBe(1);
   });
 });
