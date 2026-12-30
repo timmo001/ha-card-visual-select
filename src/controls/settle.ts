@@ -6,7 +6,7 @@
 
 const CONFIRM_WITHIN = 5_000;
 
-/** Another press this soon after the first was still part of it. */
+/** The same thing asked again this soon was still part of the first. */
 const PRESS_REST = 1_000;
 
 /** Motors can take this long to report anything at all. */
@@ -81,6 +81,8 @@ export class PendingPick {
 export class PendingPosition {
   public value?: number;
 
+  private _askedAt = 0;
+
   private _moved = false;
 
   private _reported?: number;
@@ -97,10 +99,21 @@ export class PendingPosition {
     }
 
     this.value = value;
+    this._askedAt = performance.now();
     this._reported = reported;
     this._moved = false;
     this._wait(FIRST_REPORT_WITHIN);
     this._changed();
+  }
+
+  /**
+   * Whether this was asked just now. Later on, something else may have sent the
+   * cover elsewhere, and asking again brings it back.
+   */
+  public isRepeat(value: number): boolean {
+    return (
+      this.value === value && performance.now() - this._askedAt < PRESS_REST
+    );
   }
 
   public stateChanged(reported: number | undefined, moving: boolean): void {

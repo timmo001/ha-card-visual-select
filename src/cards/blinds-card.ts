@@ -514,9 +514,9 @@ export class BlindsCard extends LitElement {
       return;
     }
 
-    const asked = pending.value ?? part.position;
+    const there = pending.value === undefined && value === part.position;
 
-    if (value === asked) {
+    if (there || pending.isRepeat(value)) {
       return;
     }
 
