@@ -33,7 +33,6 @@ export interface SelectConfig {
 
 const LEAST_WIDTH = 76;
 const GAP = 8;
-const KEYS_REST = 700;
 
 /** Throws what the dashboard shows in place of the card. */
 export const checkSelect = (config: Partial<SelectConfig> | undefined) => {
@@ -80,10 +79,8 @@ export class VisualCardsOptions extends LitElement {
 
   @state() private _width = 0;
 
-  /** Where the arrow keys are, before it's sent. */
-  @state() private _aim?: string;
-
-  private _aimTimer?: ReturnType<typeof setTimeout>;
+  /** Where the arrow keys are: focused, not picked. */
+  @state() private _focused?: string;
 
   private _pending = new PendingPick(() => this.requestUpdate());
 
@@ -99,8 +96,7 @@ export class VisualCardsOptions extends LitElement {
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._resize.disconnect();
-    clearTimeout(this._aimTimer);
-    this._aim = undefined;
+    this._focused = undefined;
     this._pending.clear();
   }
 
@@ -161,11 +157,12 @@ export class VisualCardsOptions extends LitElement {
 
     const picked = disabled
       ? undefined
-      : (this._aim ?? this._pending.option ?? stateObj.state);
+      : (this._pending.option ?? stateObj.state);
 
-    const reachable = options.some(({ option }) => option === picked)
-      ? picked
-      : options[0].option;
+    const reachable =
+      [this._focused, picked].find((name) =>
+        options.some(({ option }) => option === name)
+      ) ?? options[0].option;
 
     return html`<div
       class="group"
@@ -174,6 +171,8 @@ export class VisualCardsOptions extends LitElement {
       aria-disabled=${disabled}
       style=${styleMap({ "--columns": String(this._columns(options.length)) })}
       @keydown=${this._keyDown}
+      @focusin=${this._focusIn}
+      @focusout=${this._focusOut}
     >
       ${options.map((option) =>
         this._renderOption(
@@ -235,11 +234,7 @@ export class VisualCardsOptions extends LitElement {
     const { option } = ev.currentTarget.dataset;
 
     if (option !== undefined) {
-      const picked =
-        this._aim === undefined &&
-        option === (this._pending.option ?? this._stateObj?.state);
-
-      if (!picked) {
+      if (option !== (this._pending.option ?? this._stateObj?.state)) {
         this._send(option);
       } else if (this.config.selected_tap_action) {
         runAction(this, this.config.entity, this.config.selected_tap_action);
@@ -247,8 +242,26 @@ export class VisualCardsOptions extends LitElement {
     }
   };
 
-  /** The arrow keys pick as they go, but only where they rest is sent. */
+  private _focusIn = (ev: Event & { target: HTMLElement }) => {
+    this._focused = ev.target.dataset.option;
+  };
+
+  private _focusOut = () => {
+    this._focused = undefined;
+  };
+
+  /**
+   * The arrow keys only move the focus: an option can move motors, so it takes
+   * Space or Enter, which click the button.
+   */
   private _keyDown = (ev: KeyboardEvent & { target: HTMLElement }) => {
+    // Held down, Enter clicks again and again
+    if (ev.key === "Enter" && ev.repeat) {
+      ev.preventDefault();
+
+      return;
+    }
+
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
       ev.key
     ];
@@ -264,18 +277,9 @@ export class VisualCardsOptions extends LitElement {
     const at = buttons.indexOf(ev.target);
     const next = buttons[(at + step + buttons.length) % buttons.length];
     next.focus();
-    this._aim = next.dataset.option;
-    clearTimeout(this._aimTimer);
-    this._aimTimer = setTimeout(() => {
-      if (this._aim !== undefined) {
-        this._send(this._aim);
-      }
-    }, KEYS_REST);
   };
 
   private _send(option: string) {
-    clearTimeout(this._aimTimer);
-    this._aim = undefined;
     const current = this._stateObj?.state;
 
     if (current === undefined || option === current) {
