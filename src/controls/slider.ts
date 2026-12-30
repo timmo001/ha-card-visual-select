@@ -265,16 +265,16 @@ export class VisualCardsSlider extends LitElement {
     const value = this._keyValue ?? this.value ?? 50;
     const sideways = this.reverse && this.axis === "x" ? -1 : 1;
 
-    const next: Record<string, number | undefined> = {
-      ArrowUp: value + 1,
-      ArrowDown: value - 1,
-      ArrowRight: value + sideways,
-      ArrowLeft: value - sideways,
-      PageUp: value + 10,
-      PageDown: value - 10,
-      Home: 0,
-      End: 100,
-    };
+    const next = new Map([
+      ["ArrowUp", value + 1],
+      ["ArrowDown", value - 1],
+      ["ArrowRight", value + sideways],
+      ["ArrowLeft", value - sideways],
+      ["PageUp", value + 10],
+      ["PageDown", value - 10],
+      ["Home", 0],
+      ["End", 100],
+    ]);
 
     if (ev.key === "Escape" && this._keyValue !== undefined) {
       clearTimeout(this._keyTimer);
@@ -284,7 +284,7 @@ export class VisualCardsSlider extends LitElement {
       return;
     }
 
-    const wanted = next[ev.key];
+    const wanted = next.get(ev.key);
 
     if (wanted === undefined) {
       return;

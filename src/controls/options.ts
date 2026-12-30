@@ -5,7 +5,7 @@
  * @module
  */
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, queryAll, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { settingPicture } from "../drawing/picture";
@@ -43,7 +43,7 @@ export const checkSelect = (config: Partial<SelectConfig> | undefined) => {
     throw new Error("Set entity to a select or input_select");
   }
 
-  if (config?.options?.some((option) => typeof option?.option !== "string")) {
+  if (config?.options?.some((option) => !option?.option)) {
     throw new Error("Every item of options needs an option");
   }
 };
@@ -56,9 +56,9 @@ export const orderedOptions = (
   ...configured.filter(
     ({ option, hidden }) => !hidden && available.includes(option)
   ),
-  ...available
-    .filter((name) => !configured.some(({ option }) => option === name))
-    .map((option) => ({ option })),
+  ...available.flatMap((name) =>
+    configured.some(({ option }) => option === name) ? [] : [{ option: name }]
+  ),
 ];
 
 const themeColor = (color: string) =>
@@ -75,6 +75,8 @@ export class VisualCardsOptions extends LitElement {
   @property() public slats: Slats = "horizontal";
 
   @property() public label = "";
+
+  @queryAll(".option") private _buttons!: NodeListOf<HTMLElement>;
 
   @state() private _width = 0;
 
@@ -229,8 +231,8 @@ export class VisualCardsOptions extends LitElement {
     return icon ? html`<ha-icon .icon=${icon}></ha-icon>` : nothing;
   }
 
-  private _click = (ev: Event) => {
-    const { option } = (ev.currentTarget as HTMLElement).dataset;
+  private _click = (ev: Event & { currentTarget: HTMLElement }) => {
+    const { option } = ev.currentTarget.dataset;
 
     if (option !== undefined) {
       const picked =
@@ -246,7 +248,7 @@ export class VisualCardsOptions extends LitElement {
   };
 
   /** The arrow keys pick as they go, but only where they rest is sent. */
-  private _keyDown = (ev: KeyboardEvent) => {
+  private _keyDown = (ev: KeyboardEvent & { target: HTMLElement }) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
       ev.key
     ];
@@ -257,11 +259,9 @@ export class VisualCardsOptions extends LitElement {
 
     ev.preventDefault();
 
-    const buttons = [
-      ...this.renderRoot.querySelectorAll<HTMLElement>(".option"),
-    ];
+    const buttons = [...this._buttons];
 
-    const at = buttons.indexOf(ev.target as HTMLElement);
+    const at = buttons.indexOf(ev.target);
     const next = buttons[(at + step + buttons.length) % buttons.length];
     next.focus();
     this._aim = next.dataset.option;
@@ -285,7 +285,7 @@ export class VisualCardsOptions extends LitElement {
     }
 
     this._pending.pick(option, current);
-    this.dispatchEvent(new CustomEvent("option-sent"));
+    this.dispatchEvent(new CustomEvent("option-sent", { detail: { option } }));
     this.hass
       .callService(
         this.config.entity.split(".")[0],

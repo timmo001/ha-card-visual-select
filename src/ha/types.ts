@@ -18,7 +18,7 @@ export interface HomeAssistant {
     service: string,
     serviceData?: Record<string, string | number>,
     target?: HassServiceTarget
-  ): Promise<unknown>;
+  ): Promise<object>;
   formatEntityState(stateObj: HassEntity, state?: string): string;
   themes?: { darkMode?: boolean };
 }
@@ -36,7 +36,6 @@ export interface LovelaceGridOptions {
 /** A dashboard action, handed to the dashboard as it was written. */
 export interface ActionConfig {
   action: string;
-  [key: string]: unknown;
 }
 
 export interface CustomCardEntry {
@@ -54,7 +53,19 @@ declare global {
   }
 }
 
-const fire = (target: HTMLElement, type: string, detail: unknown) =>
+interface DashboardEvents {
+  "hass-more-info": { entityId: string };
+  "hass-action": {
+    config: { entity: string; tap_action: ActionConfig };
+    action: "tap";
+  };
+}
+
+const fire = <Type extends keyof DashboardEvents>(
+  target: HTMLElement,
+  type: Type,
+  detail: DashboardEvents[Type]
+) =>
   target.dispatchEvent(
     new CustomEvent(type, { bubbles: true, composed: true, detail })
   );

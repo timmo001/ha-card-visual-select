@@ -76,11 +76,11 @@ export class VisualSelectCard extends LitElement {
     </ha-card>`;
   }
 
-  private _moreInfo() {
+  private _moreInfo = () => {
     if (this._config) {
       openMoreInfo(this, this._config.entity);
     }
-  }
+  };
 
   static override styles = css`
     ha-card {

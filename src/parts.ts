@@ -31,8 +31,8 @@ export const isAvailable = (
   stateObj.state !== "unavailable" &&
   stateObj.state !== "unknown";
 
-export const isMoving = (stateObj: HassEntity) =>
-  stateObj.state === "opening" || stateObj.state === "closing";
+export const isMoving = (stateObj: HassEntity | undefined) =>
+  stateObj?.state === "opening" || stateObj?.state === "closing";
 
 export const partPosition = (
   part: PartConfig,
@@ -42,11 +42,11 @@ export const partPosition = (
     return undefined;
   }
 
-  const value: unknown = usesTilt(part, stateObj)
+  const value: number | null | undefined = usesTilt(part, stateObj)
     ? stateObj.attributes.current_tilt_position
     : stateObj.attributes.current_position;
 
-  return typeof value === "number" ? Math.round(value) : undefined;
+  return value === undefined || value === null ? undefined : Math.round(value);
 };
 
 export const setPartPosition = (

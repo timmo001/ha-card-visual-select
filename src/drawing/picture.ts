@@ -71,12 +71,12 @@ export const settingPicture = (
   parts: PartConfig[],
   slats: Slats
 ): SVGTemplateResult => {
-  const set = parts.filter((part) => part.entity in positions);
-
   const valuesOf = (kind: PartConfig["kind"]) =>
-    set
-      .filter((part) => part.kind === kind)
-      .map((part) => positions[part.entity]);
+    parts.flatMap((part) =>
+      part.kind === kind && part.entity in positions
+        ? [positions[part.entity]]
+        : []
+    );
 
   const tilts = valuesOf("tilt");
   const slides = valuesOf("slide");
@@ -88,8 +88,11 @@ export const settingPicture = (
       slides.length ? average(slides) : 0,
       tilts.length ? average(tilts) : 50
     );
-  } else if (Math.max(...tilts) - Math.min(...tilts) <= ALIKE) {
-    drawing = venetian(average(tilts), 0, WIDTH, 11);
+  } else if (
+    tilts.length < 2 ||
+    Math.max(...tilts) - Math.min(...tilts) <= ALIKE
+  ) {
+    drawing = venetian(tilts.length ? average(tilts) : 50, 0, WIDTH, 11);
   } else {
     const gap = 3;
     const width = (WIDTH - gap * (tilts.length - 1)) / tilts.length;

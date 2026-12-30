@@ -11,7 +11,10 @@ const FIRST_REPORT_WITHIN = 15_000;
 
 /** And this long between two reports on the way. */
 const NEXT_REPORT_WITHIN = 8_000;
-const CLOSE_ENOUGH = 2;
+
+/** Without a report for this long, a cover has stopped. */
+const STILL_AFTER = 4_000;
+export const CLOSE_ENOUGH = 2;
 
 /** A picked option that Home Assistant hasn't confirmed yet. */
 export class PendingPick {
@@ -110,5 +113,45 @@ export class PendingPosition {
   private _wait(time: number) {
     clearTimeout(this._timer);
     this._timer = setTimeout(() => this.clear(), time);
+  }
+}
+
+/**
+ * Whether a cover is on its way, for those that never say so: a position that
+ * just changed will likely change again.
+ */
+export class Motion {
+  public active = false;
+
+  private _timer?: ReturnType<typeof setTimeout>;
+
+  constructor(private readonly _changed: () => void) {}
+
+  /** Something else asked it to move. */
+  public expect(): void {
+    this._for(FIRST_REPORT_WITHIN);
+  }
+
+  public positionChanged(): void {
+    this._for(STILL_AFTER);
+  }
+
+  public clear(): void {
+    clearTimeout(this._timer);
+
+    if (this.active) {
+      this.active = false;
+      this._changed();
+    }
+  }
+
+  private _for(time: number) {
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.clear(), time);
+
+    if (!this.active) {
+      this.active = true;
+      this._changed();
+    }
   }
 }
