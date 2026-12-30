@@ -111,6 +111,24 @@ export const blindsCardStyles = css`
     filter: grayscale(1);
     opacity: 0.35;
   }
+  /* Why the drawing is grey */
+  .note {
+    position: absolute;
+    inset: auto 8px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    font-size: var(--ha-font-size-s, 12px);
+    line-height: 20px;
+    pointer-events: none;
+  }
+  .note span {
+    padding: 0 8px;
+    border-radius: 10px;
+    background: var(--card-background-color);
+    color: var(--primary-text-color);
+  }
   .pane visual-cards-slider {
     position: absolute;
     inset: 0;

@@ -294,11 +294,10 @@ export class BlindsCard extends LitElement {
     if (config.slats === "vertical") {
       const slide = parts.find(({ config: { kind } }) => kind === "slide");
       const tilt = parts.find(({ config: { kind } }) => kind === "tilt");
+      const unknown = parts.filter(({ position }) => position === undefined);
 
       return html`<div class="door">
-        <div
-          class=${classMap({ pane: true, gone: !parts.some((part) => part.available) })}
-        >
+        <div class=${classMap({ pane: true, gone: unknown.length > 0 })}>
           <visual-cards-window
             slats="vertical"
             .slide=${this._drawn(slide) ?? 0}
@@ -326,6 +325,19 @@ export class BlindsCard extends LitElement {
                 )
               : nothing
           }
+          ${
+            unknown.length
+              ? html`<div class="note">
+                  ${unknown.map(
+                    (part) =>
+                      html`<span
+                        >${part.name}:
+                        ${part.available ? "no position" : this._stateOf(part)}</span
+                      >`
+                  )}
+                </div>`
+              : nothing
+          }
         </div>
         <div class="row">
           ${slide ? this._renderFoot(slide) : nothing}
@@ -342,7 +354,9 @@ export class BlindsCard extends LitElement {
       ${parts.map(
         (part) =>
           html`<div class="column">
-            <div class=${classMap({ pane: true, gone: !part.available })}>
+            <div
+              class=${classMap({ pane: true, gone: part.position === undefined })}
+            >
               <visual-cards-window
                 slats="horizontal"
                 .tilt=${this._drawn(part) ?? 50}
@@ -448,16 +462,19 @@ export class BlindsCard extends LitElement {
     </div>`;
   }
 
+  private _stateOf({ config }: PartView): string {
+    const stateObj = this.hass?.states[config.entity];
+
+    return stateObj && this.hass
+      ? this.hass.formatEntityState(stateObj)
+      : "Not found";
+  }
+
   private _renderFoot(part: PartView) {
     const { entity } = part.config;
-    const stateObj = this.hass?.states[entity];
-    let value = "Not found";
 
-    if (part.wanted !== undefined) {
-      value = `${part.wanted}%`;
-    } else if (stateObj && this.hass) {
-      value = this.hass.formatEntityState(stateObj);
-    }
+    const value =
+      part.wanted === undefined ? this._stateOf(part) : `${part.wanted}%`;
 
     return html`<div class="foot">
       <button
