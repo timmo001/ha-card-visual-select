@@ -112,7 +112,7 @@ export class VisualCardsSlider extends LitElement {
     });
     this.addEventListener("keydown", this._keyDown);
     // Removing it from the page blurs it first, which isn't leaving it
-    this.addEventListener("blur", () => queueMicrotask(this._sendKeys));
+    this.addEventListener("blur", () => queueMicrotask(this._left));
     this.addEventListener("contextmenu", (ev) => {
       if (this._drag) {
         ev.preventDefault();
@@ -125,10 +125,14 @@ export class VisualCardsSlider extends LitElement {
     this.setAttribute("role", "slider");
     this.setAttribute("aria-valuemin", "0");
     this.setAttribute("aria-valuemax", "100");
+    window.addEventListener("blur", this._away);
+    document.addEventListener("visibilitychange", this._away);
   }
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener("blur", this._away);
+    document.removeEventListener("visibilitychange", this._away);
     this._cancel();
     this._dropKeys();
   }
@@ -347,6 +351,20 @@ export class VisualCardsSlider extends LitElement {
       this._fire("slider-moved");
     }
   }
+
+  /** Another window or tab, or a locked phone: nobody chose to send. */
+  private _away = () => {
+    if (!document.hasFocus() || document.visibilityState === "hidden") {
+      this._cancel();
+      this._dropKeys();
+    }
+  };
+
+  /** The focus went elsewhere on the page, or the page lost it. */
+  private _left = () => {
+    this._away();
+    this._sendKeys();
+  };
 
   private _sendKeys = () => {
     const value = this._keyValue;

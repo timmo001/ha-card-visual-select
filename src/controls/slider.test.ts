@@ -143,6 +143,68 @@ describe("the arrow keys", () => {
   });
 });
 
+describe("leaving a slider with arrow keys unsent", () => {
+  const arrows = async () => {
+    await setUp();
+    slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("sends when the focus goes elsewhere on the page", async () => {
+    await arrows();
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    slider.dispatchEvent(new FocusEvent("blur"));
+    await Promise.resolve();
+
+    expect(sent).toEqual([22]);
+  });
+
+  it("sends nothing when the window or tab loses the focus", async () => {
+    await arrows();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    slider.dispatchEvent(new FocusEvent("blur"));
+    window.dispatchEvent(new FocusEvent("blur"));
+    await Promise.resolve();
+
+    expect(sent).toEqual([]);
+
+    // Back on the page, the value is gone, not waiting
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    slider.dispatchEvent(new FocusEvent("blur"));
+    await Promise.resolve();
+    slider.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing when the page is hidden, as on a locked phone", async () => {
+    await arrows();
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    slider.dispatchEvent(new FocusEvent("blur"));
+    await Promise.resolve();
+
+    expect(sent).toEqual([]);
+  });
+
+  it("drops a held drag when the page is hidden", async () => {
+    await setUp();
+    pointer("pointerdown", 20, 50);
+    pointer("pointermove", 60, 50);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    pointer("pointerup", 60, 50);
+
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("a tap", () => {
   it.each(["mouse", "touch", "pen"])(
     "sends nothing by %s, either way up",
