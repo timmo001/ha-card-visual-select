@@ -1,6 +1,6 @@
 /**
- * A slider for a real motor. It reports every move, and sends once, when it's
- * let go. The page can always be scrolled from on top of it without moving
+ * A slider for a real motor. It reports every move, and sends once, when a
+ * drag is let go. A tap or a click sends nothing. The page can always be scrolled from on top of it without moving
  * anything:
  *
  * - Sideways, the browser tells a drag from a scroll (`touch-action`).
@@ -49,7 +49,7 @@ export class VisualCardsSlider extends LitElement {
   /** 100 at the left or the bottom, not the right or the top. */
   @property({ type: Boolean }) public reverse = false;
 
-  /** Drags from where the value is, and ignores taps, as on a drawing. */
+  /** Drags from where the value is, as on a drawing. */
   @property({ type: Boolean }) public relative = false;
 
   /** The share of its size that the whole range takes. */
@@ -227,18 +227,11 @@ export class VisualCardsSlider extends LitElement {
     }
 
     const value = this._valueAt(drag, ev);
-
-    const tapped =
-      !drag.moved &&
-      !this.relative &&
-      !(this.axis === "y" && ev.pointerType === "touch");
-
-    const missed = !drag.moved && !tapped;
     this._end();
 
-    if (drag.moved || tapped) {
+    if (drag.moved) {
       this._fire("value-changed", value);
-    } else if (missed) {
+    } else {
       this.dispatchEvent(new CustomEvent("slider-missed"));
     }
   };
