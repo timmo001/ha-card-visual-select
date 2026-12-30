@@ -4,7 +4,8 @@
  * anything:
  *
  * - Sideways, the browser tells a drag from a scroll (`touch-action`).
- * - Upright they're the same movement, so a finger has to rest on it first.
+ * - Upright they're the same movement, so a finger has to start on the knob:
+ *   whatever in its slot has `data-knob`. The rest scrolls the page.
  *
  * What it looks like is up to its slot.
  *
@@ -14,7 +15,6 @@ import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { clampPercent } from "../drawing/geometry";
 
-const HOLD = 250;
 const DRAG_FROM = 6;
 
 /** A finger that lands this soon after a scroll is stopping it. */
@@ -36,7 +36,8 @@ interface Drag {
   x: number;
   y: number;
   value: number;
-  ready: boolean;
+  /** From where the value is, not to where the pointer is. */
+  relative: boolean;
   moved: boolean;
 }
 
@@ -61,8 +62,6 @@ export class VisualCardsSlider extends LitElement {
 
   private _drag?: Drag;
 
-  private _holdTimer?: ReturnType<typeof setTimeout>;
-
   private _keyTimer?: ReturnType<typeof setTimeout>;
 
   private _keyValue?: number;
@@ -86,16 +85,6 @@ export class VisualCardsSlider extends LitElement {
         ev.preventDefault();
       }
     });
-    // Keeps the page still, once a finger has rested on an upright slider
-    this.addEventListener(
-      "touchmove",
-      (ev) => {
-        if (this._drag?.ready && ev.cancelable) {
-          ev.preventDefault();
-        }
-      },
-      { passive: false }
-    );
   }
 
   public override connectedCallback(): void {
@@ -143,7 +132,7 @@ export class VisualCardsSlider extends LitElement {
     const size = (upright ? box.height : box.width) * this.range;
     const direction = this.reverse ? -1 : 1;
 
-    if (this.relative) {
+    if (drag.relative) {
       const moved = upright ? drag.y - ev.clientY : ev.clientX - drag.x;
 
       return Math.round(
@@ -172,29 +161,26 @@ export class VisualCardsSlider extends LitElement {
       return;
     }
 
-    const drag: Drag = {
+    const onKnob =
+      ev.target instanceof Element && ev.target.closest("[data-knob]") !== null;
+
+    if (touch && this.axis === "y" && !onKnob) {
+      return;
+    }
+
+    this._drag = {
       pointerId: ev.pointerId,
       x: ev.clientX,
       y: ev.clientY,
       value: this.value ?? 50,
-      ready: !touch,
+      relative: this.relative || onKnob,
       moved: false,
     };
-
-    this._drag = drag;
     window.addEventListener("keydown", this._escape, { capture: true });
 
     // A finger may still turn out to be scrolling
     if (!touch) {
       this.setPointerCapture(ev.pointerId);
-    }
-
-    if (touch && this.axis === "y") {
-      this._holdTimer = setTimeout(() => {
-        drag.ready = true;
-        this.toggleAttribute("held", true);
-        navigator.vibrate?.(10);
-      }, HOLD);
     }
   };
 
@@ -212,27 +198,21 @@ export class VisualCardsSlider extends LitElement {
       return;
     }
 
-    const across = Math.abs(ev.clientX - drag.x);
-    const along = Math.abs(ev.clientY - drag.y);
-
     if (!drag.moved) {
-      if (Math.max(across, along) < DRAG_FROM) {
-        return;
-      }
+      const x = Math.abs(ev.clientX - drag.x);
+      const y = Math.abs(ev.clientY - drag.y);
+      const [along, across] = this.axis === "y" ? [y, x] : [x, y];
 
-      if (this.axis === "y" && !drag.ready) {
+      if (ev.pointerType === "touch" && across >= DRAG_FROM && across > along) {
         this._cancel();
 
         return;
       }
 
-      if (this.axis === "x" && ev.pointerType === "touch" && along > across) {
-        this._cancel();
-
+      if (along < DRAG_FROM) {
         return;
       }
 
-      drag.ready = true;
       drag.moved = true;
       this.setPointerCapture(ev.pointerId);
       this.toggleAttribute("held", true);
@@ -253,8 +233,6 @@ export class VisualCardsSlider extends LitElement {
 
     if (drag.moved) {
       this._fire("value-changed", value);
-    } else {
-      this.dispatchEvent(new CustomEvent("slider-missed"));
     }
   };
 
@@ -275,7 +253,6 @@ export class VisualCardsSlider extends LitElement {
   };
 
   private _end() {
-    clearTimeout(this._holdTimer);
     window.removeEventListener("keydown", this._escape, { capture: true });
     const pointerId = this._drag?.pointerId;
     this._drag = undefined;
@@ -352,6 +329,9 @@ export class VisualCardsSlider extends LitElement {
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
+    }
+    :host([axis="y"]) {
+      touch-action: manipulation;
     }
     :host([held]) {
       cursor: grabbing;

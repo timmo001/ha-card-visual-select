@@ -151,3 +151,67 @@ describe("Escape", () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe("an upright slider, by touch", () => {
+  const touch = { pointerType: "touch" };
+
+  /** The knob, inside what the card draws. */
+  const setUpKnob = async () => {
+    await setUp({ axis: "y" });
+    const track = document.createElement("div");
+    const knob = document.createElement("div");
+    knob.toggleAttribute("data-knob", true);
+    track.append(knob);
+    slider.append(track);
+    vi.useFakeTimers();
+
+    return { knob, track };
+  };
+
+  const swipe = (from: Element, wait: number, x: number, y: number) => {
+    from.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        ...touch,
+        bubbles: true,
+        pointerId: 1,
+        isPrimary: true,
+        buttons: 1,
+        clientX: 50,
+        clientY: 80,
+      })
+    );
+    vi.advanceTimersByTime(wait);
+    pointer("pointermove", 50 + x / 2, 80 + y / 2, touch);
+    pointer("pointermove", 50 + x, 80 + y, touch);
+    pointer("pointerup", 50 + x, 80 + y, touch);
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([0, 300, 2_000])(
+    "scrolls from beside the knob, %i ms after landing",
+    async (wait) => {
+      const { track } = await setUpKnob();
+      swipe(track, wait, 0, -40);
+      swipe(slider, wait, 0, -40);
+
+      expect(sent).toEqual([]);
+    }
+  );
+
+  it("drags from the knob, by as much as the finger moves", async () => {
+    const { knob } = await setUpKnob();
+    swipe(knob, 0, 0, -40);
+
+    expect(sent).toEqual([60]);
+  });
+
+  it("sends nothing when the finger goes sideways", async () => {
+    const { knob } = await setUpKnob();
+    swipe(knob, 0, 40, -10);
+
+    expect(sent).toEqual([]);
+  });
+});

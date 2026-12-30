@@ -68,5 +68,5 @@ setting:
 | `layout`  | `drawing` (default), `sliders` or `compact`                                                                  |
 
 - Slats are drawn level from 40 to 50, closed downwards at 0 and closed upwards at 100.
-- A slider sends once, when it's let go.
-- On a touch screen, upright sliders and the drawing of a venetian blind need a short hold before a drag, so scrolling the page never moves a blind.
+- A slider sends once, when a drag is let go. A tap or a click sends nothing, and Escape cancels a drag.
+- On a touch screen, upright sliders and the drawing of a venetian blind are dragged by their knob. Anywhere else on them scrolls the page.

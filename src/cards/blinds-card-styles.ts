@@ -118,8 +118,8 @@ export const blindsCardStyles = css`
   }
   .gauge {
     position: absolute;
-    inset-block: 18px 10px;
-    right: 7px;
+    inset-block: 14px 10px;
+    right: 14px;
     width: 8px;
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.22);
@@ -127,20 +127,32 @@ export const blindsCardStyles = css`
   }
   .ball {
     position: absolute;
-    left: -3px;
-    bottom: calc(var(--at) * (100% - 14px));
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
+    left: -10px;
+    bottom: calc(var(--at) * (100% - 24px));
+    width: 28px;
+    height: 24px;
+    border-radius: 12px;
+    touch-action: none;
     background: #fff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
     transition: transform 180ms;
+  }
+  .ball::before {
+    content: "";
+    position: absolute;
+    inset: -10px -8px;
+  }
+  .ball::after {
+    content: "";
+    position: absolute;
+    inset: 9px 8px;
+    border-block: 2px solid #5f6a74;
   }
   visual-cards-slider[held] .gauge {
     background: rgba(0, 0, 0, 0.45);
   }
   visual-cards-slider[held] .ball {
-    transform: scale(1.4);
+    transform: scale(1.15);
   }
   .door {
     display: flex;
@@ -226,11 +238,24 @@ export const blindsCardStyles = css`
     top: 0;
     bottom: calc(var(--at) * (100% - 16px));
   }
+  /* 44 px to take hold of, always within the track, around the handle */
+  .knob {
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--at) * (100% - 44px));
+    width: 44px;
+  }
+  .upright .knob {
+    inset: auto 0 calc(var(--at) * (100% - 44px));
+    width: auto;
+    height: 44px;
+    touch-action: none;
+  }
   .handle {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: calc(var(--at) * (100% - 16px));
+    left: calc(var(--at) * 28px);
     width: 16px;
     border-radius: 8px;
     background: var(--blinds-color);
@@ -248,7 +273,7 @@ export const blindsCardStyles = css`
   .upright .handle {
     top: auto;
     right: 0;
-    bottom: calc(var(--at) * (100% - 16px));
+    bottom: calc(var(--at) * 28px);
     left: 0;
     width: auto;
     height: 16px;

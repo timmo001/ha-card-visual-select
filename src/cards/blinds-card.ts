@@ -61,7 +61,9 @@ interface PartView {
 
 const LAYOUTS: Layout[] = ["drawing", "sliders", "compact"];
 const TICKS = [5, 20, 35, 50, 65, 80, 95];
-const HINT_FOR = 2_000;
+
+/** How far the knob on a drawing travels, of the drawing's height. */
+const KNOB_TRAVEL = 0.66;
 
 @customElement("blinds-card")
 export class BlindsCard extends LitElement {
@@ -70,11 +72,6 @@ export class BlindsCard extends LitElement {
   @state() private _config?: BlindsCardConfig;
 
   @state() private _drags: Record<string, number | undefined> = {};
-
-  /** The part to explain touch dragging for. */
-  @state() private _hint?: string;
-
-  private _hintTimer?: ReturnType<typeof setTimeout>;
 
   private _pending = new Map<string, PendingPosition>();
 
@@ -129,8 +126,6 @@ export class BlindsCard extends LitElement {
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
-    clearTimeout(this._hintTimer);
-    this._hint = undefined;
     this._clearPending();
   }
 
@@ -315,6 +310,7 @@ export class BlindsCard extends LitElement {
                     slide.available
                       ? html`<div
                           class="grip"
+                          data-knob
                           style=${styleMap({
                             "--at": String(1 - (slide.wanted ?? 0) / 100),
                             "--stack": String(STACK),
@@ -350,11 +346,12 @@ export class BlindsCard extends LitElement {
               ></visual-cards-window>
               ${this._slider(
                 part,
-                { axis: "y", relative: true, range: 0.8 },
+                { axis: "y", relative: true, range: KNOB_TRAVEL },
                 part.available
                   ? html`<div class="gauge">
                       <div
                         class="ball"
+                        data-knob
                         style=${styleMap({ "--at": String((part.wanted ?? 50) / 100) })}
                       ></div>
                     </div>`
@@ -398,7 +395,6 @@ export class BlindsCard extends LitElement {
       }}
       @value-changed=${(ev: CustomEvent<{ value: number }>) =>
         this._set(part, ev.detail.value)}
-      @slider-missed=${() => this._showHint(entity)}
       >${content}</visual-cards-slider
     >`;
   }
@@ -426,7 +422,7 @@ export class BlindsCard extends LitElement {
           at === undefined
             ? nothing
             : html`${kind === "slide" ? html`<div class="bar"></div>` : nothing}
-                <div class="handle"></div>`
+                <div class="knob" data-knob><div class="handle"></div></div>`
         }
       </div>`,
       "slider"
@@ -479,9 +475,7 @@ export class BlindsCard extends LitElement {
                 <rect width="10" height="10" rx="2"></rect></svg
               >${value}
             </button>`
-          : html`<span class="value"
-              >${this._hint === entity ? "Hold, then drag" : value}</span
-            >`
+          : html`<span class="value">${value}</span>`
       }
     </div>`;
   }
@@ -512,14 +506,6 @@ export class BlindsCard extends LitElement {
       // The dashboard shows its own message when an action fails
       stopPart(this.hass, config).catch(() => undefined);
     }
-  }
-
-  private _showHint(entity: string) {
-    this._hint = entity;
-    clearTimeout(this._hintTimer);
-    this._hintTimer = setTimeout(() => {
-      this._hint = undefined;
-    }, HINT_FOR);
   }
 
   static override styles = blindsCardStyles;
