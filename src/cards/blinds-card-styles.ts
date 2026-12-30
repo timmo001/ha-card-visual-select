@@ -189,6 +189,7 @@ export const blindsCardStyles = css`
     height: 44px;
     margin-top: -22px;
     border-radius: 12px;
+    touch-action: pan-y;
     background: #fff;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
     transform: translateX(calc(var(--at) * -8px));
@@ -199,6 +200,13 @@ export const blindsCardStyles = css`
     inset: 14px 9px;
     border-inline: 2px solid #5f6a74;
   }
+  /* 44 px to take hold of */
+  .grip::after {
+    content: "";
+    position: absolute;
+    inset: 0 -10px;
+  }
+
   /* The sliders */
   .slider {
     border-radius: var(--ha-border-radius-lg, 12px);
@@ -263,6 +271,7 @@ export const blindsCardStyles = css`
     inset-block: 0;
     left: calc(var(--at) * (100% - 44px));
     width: 44px;
+    touch-action: pan-y;
   }
   .upright .knob {
     inset: auto 0 calc(var(--at) * (100% - 44px));

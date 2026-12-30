@@ -173,12 +173,15 @@ describe("Escape", () => {
   });
 });
 
-describe("an upright slider, by touch", () => {
+describe.each([
+  { axis: "y", x: 0, y: -40, name: "an upright slider" },
+  { axis: "x", x: 40, y: 0, name: "a sideways slider" },
+] as const)("$name, by touch", ({ axis, x, y }) => {
   const touch = { pointerType: "touch" };
 
   /** The knob, inside what the card draws. */
   const setUpKnob = async () => {
-    await setUp({ axis: "y" });
+    await setUp({ axis });
     const track = document.createElement("div");
     const knob = document.createElement("div");
     knob.toggleAttribute("data-knob", true);
@@ -189,7 +192,7 @@ describe("an upright slider, by touch", () => {
     return { knob, track };
   };
 
-  const swipe = (from: Element, wait: number, x: number, y: number) => {
+  const swipe = (from: Element, wait: number, dx: number, dy: number) => {
     from.dispatchEvent(
       new PointerEvent("pointerdown", {
         ...touch,
@@ -202,9 +205,9 @@ describe("an upright slider, by touch", () => {
       })
     );
     vi.advanceTimersByTime(wait);
-    pointer("pointermove", 50 + x / 2, 80 + y / 2, touch);
-    pointer("pointermove", 50 + x, 80 + y, touch);
-    pointer("pointerup", 50 + x, 80 + y, touch);
+    pointer("pointermove", 50 + dx / 2, 80 + dy / 2, touch);
+    pointer("pointermove", 50 + dx, 80 + dy, touch);
+    pointer("pointerup", 50 + dx, 80 + dy, touch);
   };
 
   afterEach(() => {
@@ -215,8 +218,8 @@ describe("an upright slider, by touch", () => {
     "scrolls from beside the knob, %i ms after landing",
     async (wait) => {
       const { track } = await setUpKnob();
-      swipe(track, wait, 0, -40);
-      swipe(slider, wait, 0, -40);
+      swipe(track, wait, x, y);
+      swipe(slider, wait, x, y);
 
       expect(sent).toEqual([]);
     }
@@ -224,14 +227,14 @@ describe("an upright slider, by touch", () => {
 
   it("drags from the knob, by as much as the finger moves", async () => {
     const { knob } = await setUpKnob();
-    swipe(knob, 0, 0, -40);
+    swipe(knob, 0, x, y);
 
     expect(sent).toEqual([60]);
   });
 
-  it("sends nothing when the finger goes sideways", async () => {
+  it("sends nothing when the finger goes across", async () => {
     const { knob } = await setUpKnob();
-    swipe(knob, 0, 40, -10);
+    swipe(knob, 0, y || 10, x || 10);
 
     expect(sent).toEqual([]);
   });

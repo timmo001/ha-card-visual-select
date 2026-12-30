@@ -1,11 +1,8 @@
 /**
  * A slider for a real motor. It reports every move, and sends once, when a
- * drag is let go. A tap or a click sends nothing. The page can always be scrolled from on top of it without moving
- * anything:
- *
- * - Sideways, the browser tells a drag from a scroll (`touch-action`).
- * - Upright they're the same movement, so a finger has to start on the knob:
- *   whatever in its slot has `data-knob`. The rest scrolls the page.
+ * drag is let go. A tap or a click sends nothing. A mouse can drag from
+ * anywhere on it. A finger or a pen has to start on the knob, whatever in its
+ * slot has `data-knob`: the rest scrolls the page.
  *
  * What it looks like is up to its slot.
  *
@@ -173,7 +170,8 @@ export class VisualCardsSlider extends LitElement {
     // Its end was missed
     this._cancel();
 
-    const touch = ev.pointerType === "touch";
+    // A pen scrolls the page too
+    const touch = ev.pointerType !== "mouse";
 
     if (touch && performance.now() - lastScroll < SCROLL_REST) {
       return;
@@ -182,7 +180,7 @@ export class VisualCardsSlider extends LitElement {
     const onKnob =
       ev.target instanceof Element && ev.target.closest("[data-knob]") !== null;
 
-    if (touch && this.axis === "y" && !onKnob) {
+    if (touch && !onKnob) {
       return;
     }
 
@@ -221,7 +219,7 @@ export class VisualCardsSlider extends LitElement {
       const y = Math.abs(ev.clientY - drag.y);
       const [along, across] = this.axis === "y" ? [y, x] : [x, y];
 
-      if (ev.pointerType === "touch" && across >= DRAG_FROM && across > along) {
+      if (ev.pointerType !== "mouse" && across >= DRAG_FROM && across > along) {
         this._cancel();
 
         return;
@@ -342,14 +340,11 @@ export class VisualCardsSlider extends LitElement {
       position: relative;
       cursor: grab;
       outline: none;
-      touch-action: pan-y;
+      touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
-    }
-    :host([axis="y"]) {
-      touch-action: manipulation;
     }
     :host([held]) {
       cursor: grabbing;

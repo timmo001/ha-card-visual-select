@@ -70,4 +70,4 @@ setting:
 - Slats are drawn level from 40 to 50, closed downwards at 0 and closed upwards at 100.
 - A slider sends once, when a drag is let go. A tap or a click sends nothing, and Escape cancels a drag.
 - A cover that doesn't say its position, or can't be put at one, has the open, stop and close buttons it supports instead.
-- On a touch screen, upright sliders and the drawing of a venetian blind are dragged by their knob. Anywhere else on them scrolls the page.
+- On a touch screen, sliders and drawings are dragged by their knob. Anywhere else on them scrolls the page.
