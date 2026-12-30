@@ -126,6 +126,54 @@ describe.each([
   });
 });
 
+describe("a part", () => {
+  const RIGHT = "cover.right";
+
+  const showTwo = async (preview = false) => {
+    const created = document.createElement("blinds-card");
+    created.setConfig({
+      type: "custom:blinds-card",
+      parts: [
+        { entity: COVER, kind: "tilt" },
+        { entity: RIGHT, kind: "tilt" },
+      ],
+    });
+    await show(created, preview);
+
+    return created;
+  };
+
+  it("takes no input in the preview", async () => {
+    const shown = await showTwo(true);
+
+    expect(inside(shown.renderRoot, "ha-card").hasAttribute("inert")).toBe(
+      true
+    );
+  });
+
+  it("is the only one its stop button stops", async () => {
+    const shown = await showTwo();
+    inside(shown.renderRoot, ".stop").click();
+
+    expect(callService.mock.calls).toEqual([
+      ["cover", "stop_cover_tilt", {}, { entity_id: COVER }],
+    ]);
+  });
+
+  it("isn't sent where it is, or twice to one place", async () => {
+    const shown = await showTwo();
+    const slider = inside(shown.renderRoot, "visual-cards-slider");
+
+    for (const value of [20, 60, 60]) {
+      slider.dispatchEvent(
+        new CustomEvent("value-changed", { detail: { value } })
+      );
+    }
+
+    expect(callService).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a cover with no position", () => {
   it.each([
     { features: 240, expected: ["Open", "Stop", "Close"], tilt: "_tilt" },

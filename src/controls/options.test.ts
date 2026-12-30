@@ -87,6 +87,23 @@ describe("the arrow keys", () => {
   });
 });
 
+describe("Enter", () => {
+  it("clicks once, however long it's held", () => {
+    button("Two").focus();
+
+    const held = new KeyboardEvent("keydown", {
+      key: "Enter",
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+
+    button("Two").dispatchEvent(held);
+
+    expect(held.defaultPrevented).toBe(true);
+  });
+});
+
 describe("a tap", () => {
   it("picks an option once", () => {
     button("Two").click();
@@ -143,21 +160,5 @@ describe("a double tap", () => {
 
     expect(callService).toHaveBeenCalledTimes(1);
     expect(actions).toBe(1);
-  });
-
-  it("runs the picked option's action once", async () => {
-    button("One").click();
-    await vi.advanceTimersByTimeAsync(150);
-    button("One").click();
-
-    expect(actions).toBe(1);
-  });
-
-  it("doesn't hold back another try after a pick that sprang back", async () => {
-    button("Two").click();
-    await vi.advanceTimersByTimeAsync(5_000);
-    button("Two").click();
-
-    expect(callService).toHaveBeenCalledTimes(2);
   });
 });

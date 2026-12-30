@@ -68,6 +68,81 @@ describe("a drag", () => {
   });
 });
 
+describe("a press that isn't a drag of the first finger or the left button", () => {
+  const drag = (init: PointerEventInit) => {
+    pointer("pointerdown", 20, 50, init);
+    pointer("pointermove", 60, 50, { ...init, button: -1 });
+    pointer("pointerup", 60, 50, init);
+  };
+
+  it("sends nothing for a second finger", async () => {
+    await setUp();
+    drag({ pointerId: 2, isPrimary: false });
+
+    expect(sent).toEqual([]);
+  });
+
+  it.each([1, 2])("sends nothing for button %i", async (button) => {
+    await setUp();
+    drag({ button });
+
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing for a disabled slider", async () => {
+    await setUp({ disabled: true });
+    drag({});
+
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("a drag that's cut short", () => {
+  it.each([
+    { how: "is cancelled", cut: () => pointer("pointercancel", 60, 50) },
+    {
+      how: "loses its cover",
+      cut: () => {
+        slider.disabled = true;
+      },
+    },
+    {
+      how: "leaves the page",
+      cut: () => {
+        slider.remove();
+      },
+    },
+  ])("sends nothing when it $how", async ({ cut }) => {
+    await setUp();
+    pointer("pointerdown", 20, 50);
+    pointer("pointermove", 60, 50);
+    cut();
+    await slider.updateComplete;
+    pointer("pointermove", 70, 50);
+    pointer("pointerup", 70, 50);
+
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("the arrow keys", () => {
+  it("send nothing until Enter", async () => {
+    await setUp();
+
+    const press = (key: string) =>
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key }));
+
+    press("ArrowRight");
+    press("ArrowRight");
+
+    expect(sent).toEqual([]);
+
+    press("Enter");
+
+    expect(sent).toEqual([22]);
+  });
+});
+
 describe("a tap", () => {
   it.each(["mouse", "touch", "pen"])(
     "sends nothing by %s, either way up",
@@ -230,6 +305,17 @@ describe.each([
     swipe(knob, 0, x, y);
 
     expect(sent).toEqual([60]);
+  });
+
+  it("sends nothing from a finger that stops a scroll", async () => {
+    const { knob } = await setUpKnob();
+    const page = document.createElement("div");
+    document.body.append(page);
+    page.append(slider);
+    page.dispatchEvent(new Event("scroll"));
+    swipe(knob, 0, x, y);
+
+    expect(sent).toEqual([]);
   });
 
   it("sends nothing when the finger goes across", async () => {
