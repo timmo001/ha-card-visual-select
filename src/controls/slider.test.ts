@@ -93,6 +93,17 @@ describe("a click", () => {
 
     expect(mousedown.defaultPrevented).toBe(true);
   });
+
+  it("takes the keyboard back from a slider that Tab gave it to", async () => {
+    await setUp();
+    slider.focus();
+
+    expect(document.activeElement).toBe(slider);
+
+    slider.dispatchEvent(new MouseEvent("mousedown", { cancelable: true }));
+
+    expect(document.activeElement).not.toBe(slider);
+  });
 });
 
 describe("a press that ends unseen", () => {

@@ -31,6 +31,19 @@ window.addEventListener(
   { capture: true, passive: true }
 );
 
+/** As a click beside anything that takes the focus does. */
+const blurFocused = () => {
+  let focused = document.activeElement;
+
+  while (focused?.shadowRoot?.activeElement) {
+    focused = focused.shadowRoot.activeElement;
+  }
+
+  if (focused instanceof HTMLElement) {
+    focused.blur();
+  }
+};
+
 interface Drag {
   pointerId: number;
   x: number;
@@ -81,6 +94,7 @@ export class VisualCardsSlider extends LitElement {
     // Only Tab gives it the keyboard. After a click, Page Down is for the page
     this.addEventListener("mousedown", (ev) => {
       ev.preventDefault();
+      blurFocused();
     });
     this.addEventListener("keydown", this._keyDown);
     this.addEventListener("blur", this._sendKeys);
