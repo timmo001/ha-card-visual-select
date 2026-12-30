@@ -1,0 +1,37 @@
+{
+  "name": "ha-card-visual-select",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Home Assistant cards that show choices as pictures, and one card for a whole blind system",
+  "main": "dist/visual-cards.js",
+  "scripts": {
+    "start": "rolldown -c --watch",
+    "build": "rm -f dist/*.js && rolldown -c",
+    "format": "prettier --write .",
+    "lint": "oxlint",
+    "test": "vitest run --dir src"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@mdi/js": "7.4.47",
+    "home-assistant-js-websocket": "9.11.0",
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@babel/core": "8.1.9",
+    "@babel/preset-env": "8.1.5",
+    "@oxlint/plugins": "1.100.0",
+    "@rollup/plugin-babel": "7.2.1",
+    "@timmo001/oxlint-rules": "0.7.1",
+    "happy-dom": "21.0.4",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "prettier": "3.10.3",
+    "rolldown": "1.6.0",
+    "rollup-plugin-serve": "3.0.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

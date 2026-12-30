@@ -1,0 +1,471 @@
+/**
+ * `custom:blinds-card`: one card for one blind system, in three looks.
+ *
+ * @module
+ */
+import { html, LitElement, nothing, svg, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
+import { styleMap } from "lit/directives/style-map.js";
+import { checkSelect, type SelectConfig } from "../controls/options";
+import "../controls/options";
+import { PendingPosition } from "../controls/settle";
+import "../controls/slider";
+import { slatTurn, STACK } from "../drawing/geometry";
+import "../drawing/window";
+import {
+  openMoreInfo,
+  type HomeAssistant,
+  type LovelaceCardConfig,
+  type LovelaceGridOptions,
+} from "../ha/types";
+import {
+  isAvailable,
+  isMoving,
+  partPosition,
+  setPartPosition,
+  stopPart,
+  type PartConfig,
+  type Slats,
+} from "../parts";
+import { blindsCardStyles } from "./blinds-card-styles";
+
+type Layout = "drawing" | "sliders" | "compact";
+
+export interface BlindsCardConfig extends LovelaceCardConfig {
+  parts: PartConfig[];
+  slats?: Slats;
+  setting?: SelectConfig;
+  layout?: Layout;
+}
+
+interface PartView {
+  config: PartConfig;
+  name: string;
+  available: boolean;
+  /** Where Home Assistant says it is. */
+  position?: number;
+  /** Where it's being dragged or was asked to go, or else where it is. */
+  wanted?: number;
+  dragging: boolean;
+  /** Moving, or asked to. */
+  busy: boolean;
+}
+
+const LAYOUTS: Layout[] = ["drawing", "sliders", "compact"];
+const TICKS = [5, 20, 35, 50, 65, 80, 95];
+const HINT_FOR = 2_000;
+
+@customElement("blinds-card")
+export class BlindsCard extends LitElement {
+  @property({ attribute: false }) public hass?: HomeAssistant;
+
+  @state() private _config?: BlindsCardConfig;
+
+  @state() private _drags: Record<string, number | undefined> = {};
+
+  /** The part to explain touch dragging for. */
+  @state() private _hint?: string;
+
+  private _hintTimer?: ReturnType<typeof setTimeout>;
+
+  private _pending = new Map<string, PendingPosition>();
+
+  public setConfig(config: BlindsCardConfig): void {
+    if (!Array.isArray(config.parts) || !config.parts.length) {
+      throw new Error("Set parts to a list of covers");
+    }
+
+    for (const part of config.parts) {
+      if (!part?.entity?.startsWith("cover.")) {
+        throw new Error("Every part needs a cover as its entity");
+      }
+
+      if (part.kind !== "tilt" && part.kind !== "slide") {
+        throw new Error(`Set kind of ${part.entity} to tilt or slide`);
+      }
+    }
+
+    if (config.layout && !LAYOUTS.includes(config.layout)) {
+      throw new Error(`Set layout to one of ${LAYOUTS.join(", ")}`);
+    }
+
+    if (config.setting) {
+      checkSelect(config.setting);
+    }
+
+    this._clearPending();
+    this._pending = new Map(
+      config.parts.map((part) => [
+        part.entity,
+        new PendingPosition(() => this.requestUpdate()),
+      ])
+    );
+    this._config = config;
+  }
+
+  public getCardSize(): number {
+    return this._config?.layout === "compact" ? 5 : 7;
+  }
+
+  public getGridOptions(): LovelaceGridOptions {
+    return { columns: 12, rows: "auto", min_columns: 6 };
+  }
+
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._hintTimer);
+    this._hint = undefined;
+    this._clearPending();
+  }
+
+  private _clearPending = () => {
+    for (const pending of this._pending.values()) {
+      pending.clear();
+    }
+  };
+
+  protected override shouldUpdate(changed: PropertyValues<this>): boolean {
+    const old = changed.get("hass");
+
+    if (changed.size !== 1 || !old || !this._config) {
+      return true;
+    }
+
+    const watched = this._config.parts.map(({ entity }) => entity);
+
+    if (this._config.setting) {
+      watched.push(this._config.setting.entity);
+    }
+
+    return (
+      old.themes?.darkMode !== this.hass?.themes?.darkMode ||
+      watched.some((id) => old.states[id] !== this.hass?.states[id])
+    );
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("hass")) {
+      return;
+    }
+
+    const old = changed.get("hass");
+
+    for (const part of this._config?.parts ?? []) {
+      const stateObj = this.hass?.states[part.entity];
+
+      if (stateObj && stateObj !== old?.states[part.entity]) {
+        this._pending
+          .get(part.entity)
+          ?.stateChanged(partPosition(part, stateObj), isMoving(stateObj));
+      }
+    }
+  }
+
+  private _view(hass: HomeAssistant, config: PartConfig): PartView {
+    const stateObj = hass.states[config.entity];
+    const available = isAvailable(stateObj);
+    const position = partPosition(config, stateObj);
+    const drag = this._drags[config.entity];
+    const asked = this._pending.get(config.entity)?.value;
+
+    return {
+      config,
+      name: config.name ?? stateObj?.attributes.friendly_name ?? config.entity,
+      available,
+      position,
+      wanted: available ? (drag ?? asked ?? position) : undefined,
+      dragging: drag !== undefined,
+      busy: available && (asked !== undefined || isMoving(stateObj)),
+    };
+  }
+
+  protected override render() {
+    const { hass, _config: config } = this;
+
+    if (!config || !hass) {
+      return nothing;
+    }
+
+    const layout = config.layout ?? "drawing";
+    const parts = config.parts.map((part) => this._view(hass, part));
+
+    return html`<ha-card class=${layout}>
+      ${
+        config.setting
+          ? html`<visual-cards-options
+              .hass=${hass}
+              .config=${config.setting}
+              .parts=${config.parts}
+              .slats=${config.slats ?? "horizontal"}
+              .label=${
+                hass.states[config.setting.entity]?.attributes.friendly_name ??
+                config.setting.entity
+              }
+              @option-sent=${this._clearPending}
+            ></visual-cards-options>`
+          : nothing
+      }
+      ${layout === "drawing" ? this._renderDrawing(config, parts) : nothing}
+      ${
+        layout === "sliders"
+          ? html`<div class="columns">
+              ${parts.map(
+                (part) =>
+                  html`<div class="column">
+                    ${this._renderSlider(part, "y")} ${this._renderFoot(part)}
+                  </div>`
+              )}
+            </div>`
+          : nothing
+      }
+      ${
+        layout === "compact"
+          ? html`<div class="rows">
+              ${parts.map(
+                (part) =>
+                  html`<div class="row">
+                    ${this._renderFoot(part)} ${this._renderSlider(part, "x")}
+                  </div>`
+              )}
+            </div>`
+          : nothing
+      }
+    </ha-card>`;
+  }
+
+  /** Hanging slats are one blind, however many motors it has. */
+  private _renderDrawing(config: BlindsCardConfig, parts: PartView[]) {
+    const dark = this.hass?.themes?.darkMode ?? false;
+
+    if (config.slats === "vertical") {
+      const slide = parts.find(({ config: { kind } }) => kind === "slide");
+      const tilt = parts.find(({ config: { kind } }) => kind === "tilt");
+
+      return html`<div class="door">
+        <div
+          class=${classMap({ pane: true, gone: !parts.some((part) => part.available) })}
+        >
+          <visual-cards-window
+            slats="vertical"
+            .slide=${this._drawn(slide) ?? 0}
+            .tilt=${this._drawn(tilt) ?? 50}
+            .dark=${dark}
+          ></visual-cards-window>
+          ${
+            slide
+              ? this._slider(
+                  slide,
+                  { axis: "x", relative: true, range: 1 - STACK },
+                  html`${
+                    slide.available
+                      ? html`<div
+                          class="grip"
+                          style=${styleMap({
+                            "--at": String(1 - (slide.wanted ?? 0) / 100),
+                            "--stack": String(STACK),
+                          })}
+                        ></div>`
+                      : nothing
+                  }`,
+                  "slide-area"
+                )
+              : nothing
+          }
+        </div>
+        ${tilt ? this._renderSlider(tilt, "x") : nothing}
+        <div class="feet">${parts.map((part) => this._renderFoot(part))}</div>
+      </div>`;
+    }
+
+    return html`<div class="columns">
+      ${parts.map(
+        (part) =>
+          html`<div class="column">
+            <div class=${classMap({ pane: true, gone: !part.available })}>
+              <visual-cards-window
+                slats="horizontal"
+                .tilt=${this._drawn(part) ?? 50}
+                .dark=${dark}
+              ></visual-cards-window>
+              ${this._slider(
+                part,
+                { axis: "y", relative: true, range: 0.8 },
+                part.available
+                  ? html`<div class="gauge">
+                      <div
+                        class="ball"
+                        style=${styleMap({ "--at": String((part.wanted ?? 50) / 100) })}
+                      ></div>
+                    </div>`
+                  : nothing
+              )}
+            </div>
+            ${this._renderFoot(part)}
+          </div>`
+      )}
+    </div>`;
+  }
+
+  /** The drawing follows a finger, and otherwise shows the real blind. */
+  private _drawn(part: PartView | undefined) {
+    return part?.dragging ? part.wanted : part?.position;
+  }
+
+  private _slider(
+    part: PartView,
+    options: {
+      axis: "x" | "y";
+      relative?: boolean;
+      range?: number;
+    },
+    content: unknown,
+    className = ""
+  ) {
+    const { entity } = part.config;
+
+    return html`<visual-cards-slider
+      class=${className}
+      axis=${options.axis}
+      .relative=${options.relative ?? false}
+      .range=${options.range ?? 1}
+      .reverse=${options.axis === "x" && part.config.kind === "slide"}
+      .value=${part.wanted}
+      .label=${part.name}
+      .disabled=${!part.available}
+      @slider-moved=${(ev: CustomEvent<{ value?: number }>) => {
+        this._drags = { ...this._drags, [entity]: ev.detail.value };
+      }}
+      @value-changed=${(ev: CustomEvent<{ value: number }>) =>
+        this._set(part, ev.detail.value)}
+      @slider-missed=${() => this._showHint(entity)}
+      >${content}</visual-cards-slider
+    >`;
+  }
+
+  private _renderSlider(part: PartView, axis: "x" | "y") {
+    const { kind } = part.config;
+    const value = part.wanted;
+    const upright = axis === "y";
+
+    // Sideways, the bar is the curtain: it hangs from the left
+    const at =
+      value === undefined
+        ? undefined
+        : (kind === "slide" && !upright ? 100 - value : value) / 100;
+
+    return this._slider(
+      part,
+      { axis },
+      html`<div
+        class=${classMap({ track: true, upright, [kind]: true })}
+        style=${at === undefined ? nothing : styleMap({ "--at": String(at) })}
+      >
+        ${kind === "tilt" ? this._renderTicks(upright) : nothing}
+        ${
+          at === undefined
+            ? nothing
+            : html`${kind === "slide" ? html`<div class="bar"></div>` : nothing}
+                <div class="handle"></div>`
+        }
+      </div>`,
+      "slider"
+    );
+  }
+
+  /** A slat's end at each angle along the way, as the scale. */
+  private _renderTicks(upright: boolean) {
+    const vertical = this._config?.slats === "vertical";
+
+    return html`<div class="ticks">
+      ${(upright ? [...TICKS].reverse() : TICKS).map((position) => {
+        const angle = slatTurn(position) * 75 + (vertical ? 90 : 0);
+
+        return svg`<svg viewBox="-9 -9 18 18" aria-hidden="true">
+          <line x1="-7" x2="7" transform="rotate(${angle})"></line>
+        </svg>`;
+      })}
+    </div>`;
+  }
+
+  private _renderFoot(part: PartView) {
+    const { entity } = part.config;
+    const stateObj = this.hass?.states[entity];
+    let value = "Not found";
+
+    if (part.wanted !== undefined) {
+      value = `${part.wanted}%`;
+    } else if (stateObj && this.hass) {
+      value = this.hass.formatEntityState(stateObj);
+    }
+
+    return html`<div class="foot">
+      <button
+        type="button"
+        class="name"
+        @click=${() => openMoreInfo(this, entity)}
+      >
+        ${part.name}
+      </button>
+      ${
+        part.busy
+          ? html`<button
+              type="button"
+              class="stop"
+              aria-label=${`Stop ${part.name}`}
+              @click=${() => this._stop(part)}
+            >
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <rect width="10" height="10" rx="2"></rect></svg
+              >${value}
+            </button>`
+          : html`<span class="value"
+              >${this._hint === entity ? "Hold, then drag" : value}</span
+            >`
+      }
+    </div>`;
+  }
+
+  private _set(part: PartView, value: number) {
+    const { entity } = part.config;
+    this._drags = { ...this._drags, [entity]: undefined };
+    const pending = this._pending.get(entity);
+
+    if (!this.hass || !pending) {
+      return;
+    }
+
+    const asked = pending.value ?? part.position;
+
+    if (value === asked) {
+      return;
+    }
+
+    pending.ask(value, part.position);
+    setPartPosition(this.hass, part.config, value).catch(() => pending.clear());
+  }
+
+  private _stop({ config }: PartView) {
+    if (this.hass) {
+      this._pending.get(config.entity)?.clear();
+      // The dashboard shows its own message when an action fails
+      stopPart(this.hass, config).catch(() => undefined);
+    }
+  }
+
+  private _showHint(entity: string) {
+    this._hint = entity;
+    clearTimeout(this._hintTimer);
+    this._hintTimer = setTimeout(() => {
+      this._hint = undefined;
+    }, HINT_FOR);
+  }
+
+  static override styles = blindsCardStyles;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "blinds-card": BlindsCard;
+  }
+}

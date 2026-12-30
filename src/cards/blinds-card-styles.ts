@@ -1,0 +1,314 @@
+import { css } from "lit";
+
+export const blindsCardStyles = css`
+  :host {
+    --blinds-color: var(--state-cover-active-color, var(--primary-color));
+  }
+  ha-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 10px;
+  }
+
+  .columns {
+    display: flex;
+    gap: 8px;
+  }
+  .column {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .sliders .columns {
+    justify-content: space-evenly;
+  }
+
+  /* The name, with the value or the stop button in its place */
+  .foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+  .name,
+  .stop {
+    margin: 0;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .name {
+    max-width: 100%;
+    padding: 4px 8px 0;
+    background: none;
+    color: var(--primary-text-color);
+    font-size: var(--ha-font-size-m, 14px);
+    font-weight: var(--ha-font-weight-medium, 500);
+    line-height: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .name:focus-visible,
+  .stop:focus-visible {
+    border-radius: 8px;
+    outline: 2px solid var(--primary-color);
+  }
+  .value,
+  .stop {
+    box-sizing: border-box;
+    height: 32px;
+    font-size: var(--ha-font-size-s, 12px);
+    line-height: 32px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .value {
+    color: var(--secondary-text-color);
+  }
+  .stop {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--blinds-color) 20%, transparent);
+    color: var(--primary-text-color);
+  }
+  .stop svg {
+    width: 10px;
+    height: 10px;
+    fill: var(--blinds-color);
+  }
+
+  /* The drawing */
+  .pane {
+    position: relative;
+    height: 150px;
+    border: 4px solid
+      color-mix(
+        in srgb,
+        var(--disabled-color) 30%,
+        var(--card-background-color)
+      );
+    border-radius: 8px;
+  }
+  .pane visual-cards-window {
+    height: 100%;
+    border-radius: 3px;
+  }
+  .pane.gone visual-cards-window {
+    filter: grayscale(1);
+    opacity: 0.35;
+  }
+  .pane visual-cards-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+  }
+  .gauge {
+    position: absolute;
+    inset-block: 18px 10px;
+    right: 6px;
+    width: 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.22);
+    transition: background-color 180ms;
+  }
+  .ball {
+    position: absolute;
+    left: -1px;
+    bottom: calc(var(--at) * (100% - 14px));
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    transition: transform 180ms;
+  }
+  visual-cards-slider[held] .gauge {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  visual-cards-slider[held] .ball {
+    transform: scale(1.4);
+  }
+  .door {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .door .pane {
+    height: 180px;
+  }
+  .grip {
+    position: absolute;
+    top: 50%;
+    left: calc((var(--stack) + var(--at) * (1 - var(--stack))) * 100% - 12px);
+    width: 24px;
+    height: 44px;
+    margin-top: -22px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    transform: translateX(calc(var(--at) * -8px));
+  }
+  .grip::before {
+    content: "";
+    position: absolute;
+    inset: 14px 9px;
+    border-inline: 2px solid #5f6a74;
+  }
+  .feet {
+    display: flex;
+    justify-content: space-around;
+  }
+  .feet .foot {
+    flex: 1;
+  }
+
+  /* The sliders */
+  .slider {
+    border-radius: var(--ha-border-radius-lg, 12px);
+  }
+  .track {
+    position: relative;
+    height: 42px;
+    border-radius: inherit;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--disabled-color) 20%, transparent);
+  }
+  .track.upright {
+    width: 72px;
+    height: 180px;
+    margin: 0 auto;
+  }
+  .sliders .slider {
+    width: 72px;
+    align-self: center;
+  }
+  .ticks {
+    position: absolute;
+    inset: 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .upright .ticks {
+    inset: 8px 0;
+    flex-direction: column;
+  }
+  .ticks svg {
+    width: 18px;
+    height: 18px;
+    overflow: visible;
+  }
+  .upright .ticks svg {
+    width: 20px;
+    height: 20px;
+  }
+  .ticks line {
+    stroke: var(--secondary-text-color);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    opacity: 0.75;
+  }
+  .bar {
+    position: absolute;
+    inset: 0;
+    width: calc(16px + var(--at) * (100% - 16px));
+    background: var(--blinds-color);
+    opacity: 0.45;
+  }
+  .upright .bar {
+    width: auto;
+    top: 0;
+    bottom: calc(var(--at) * (100% - 16px));
+  }
+  .handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--at) * (100% - 16px));
+    width: 16px;
+    border-radius: 8px;
+    background: var(--blinds-color);
+  }
+  .handle::after {
+    content: "";
+    position: absolute;
+    top: 25%;
+    bottom: 25%;
+    left: 6px;
+    width: 4px;
+    border-radius: 2px;
+    background: #fff;
+  }
+  .upright .handle {
+    top: auto;
+    right: 0;
+    bottom: calc(var(--at) * (100% - 16px));
+    left: 0;
+    width: auto;
+    height: 16px;
+  }
+  .upright .handle::after {
+    top: 6px;
+    right: 25%;
+    bottom: auto;
+    left: 25%;
+    width: auto;
+    height: 4px;
+  }
+  visual-cards-slider[held] .handle {
+    filter: brightness(1.15);
+  }
+  visual-cards-slider[disabled] .track {
+    opacity: 0.5;
+  }
+
+  /* The rows */
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+  }
+  .compact .foot {
+    flex: 0 0 92px;
+    align-items: flex-start;
+  }
+  .compact .name {
+    padding: 0 4px;
+  }
+  .compact .value,
+  .compact .stop {
+    height: 28px;
+    line-height: 20px;
+    padding-inline: 4px;
+  }
+  .compact .stop {
+    line-height: 28px;
+    padding-inline: 10px;
+  }
+  .compact .slider {
+    flex: 1;
+    min-width: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ball,
+    .gauge {
+      transition: none;
+    }
+  }
+`;
