@@ -60,6 +60,26 @@ export const orderedOptions = (
   ),
 ];
 
+/**
+ * How many options go beside each other at each width, as CSS: measured in a
+ * script, they'd move everything below them just after the page loads. Full
+ * rows look better than one long and one short.
+ */
+const columnRules = (count: number, most?: number) => {
+  if (most) {
+    return `.group { --columns: ${Math.max(1, Math.min(count, most))} }`;
+  }
+
+  return Array.from({ length: count }, (_, index) => {
+    const fit = index + 1;
+    const width = fit * LEAST_WIDTH + index * GAP;
+
+    return `@container (min-width: ${width}px) {
+      .group { --columns: ${Math.ceil(count / Math.ceil(count / fit))} }
+    }`;
+  }).join("\n");
+};
+
 const themeColor = (color: string) =>
   /^[a-z-]+$/.test(color) ? `var(--${color}-color, ${color})` : color;
 
@@ -80,25 +100,13 @@ export class VisualCardsOptions extends LitElement {
 
   @queryAll(".option") private _buttons!: NodeListOf<HTMLElement>;
 
-  @state() private _width = 0;
-
   /** Where the arrow keys are: focused, not picked. */
   @state() private _focused?: string;
 
   private _pending = new PendingPick(() => this.requestUpdate());
 
-  private _resize = new ResizeObserver(([entry]) => {
-    this._width = entry.contentRect.width;
-  });
-
-  public override connectedCallback(): void {
-    super.connectedCallback();
-    this._resize.observe(this);
-  }
-
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this._resize.disconnect();
     this._focused = undefined;
     this._pending.clear();
   }
@@ -122,20 +130,6 @@ export class VisualCardsOptions extends LitElement {
     if (changed.has("hass") && this._stateObj) {
       this._pending.stateChanged(this._stateObj.state);
     }
-  }
-
-  private _columns(count: number): number {
-    if (this.config.columns) {
-      return Math.max(1, Math.min(count, this.config.columns));
-    }
-
-    const fit = Math.max(
-      1,
-      Math.min(count, Math.floor((this._width + GAP) / (LEAST_WIDTH + GAP)))
-    );
-
-    // Full rows look better than one long and one short
-    return Math.ceil(count / Math.ceil(count / fit));
   }
 
   protected override render() {
@@ -167,25 +161,27 @@ export class VisualCardsOptions extends LitElement {
         options.some(({ option }) => option === name)
       ) ?? options[0].option;
 
-    return html`<div
-      class="group"
-      role="radiogroup"
-      aria-label=${this.label}
-      aria-disabled=${disabled}
-      style=${styleMap({ "--columns": String(this._columns(options.length)) })}
-      @keydown=${this._keyDown}
-      @focusin=${this._focusIn}
-      @focusout=${this._focusOut}
-    >
-      ${options.map((option) =>
-        this._renderOption(
-          option,
-          option.option === picked,
-          option.option === reachable,
-          disabled
-        )
-      )}
-    </div>`;
+    return html`<style>
+        ${columnRules(options.length, this.config.columns)}
+      </style>
+      <div
+        class="group"
+        role="radiogroup"
+        aria-label=${this.label}
+        aria-disabled=${disabled}
+        @keydown=${this._keyDown}
+        @focusin=${this._focusIn}
+        @focusout=${this._focusOut}
+      >
+        ${options.map((option) =>
+          this._renderOption(
+            option,
+            option.option === picked,
+            option.option === reachable,
+            disabled
+          )
+        )}
+      </div>`;
   }
 
   private _renderOption(
@@ -310,10 +306,11 @@ export class VisualCardsOptions extends LitElement {
     :host {
       display: block;
       min-width: 0;
+      container-type: inline-size;
     }
     .group {
       display: grid;
-      grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
       grid-auto-rows: 1fr;
       gap: 8px;
     }
