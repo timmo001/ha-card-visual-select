@@ -49,11 +49,13 @@ export const partPosition = (
     return undefined;
   }
 
-  const value: number | null | undefined = usesTilt(part, stateObj)
+  const value: unknown = usesTilt(part, stateObj)
     ? stateObj.attributes.current_tilt_position
     : stateObj.attributes.current_position;
 
-  return value === undefined || value === null ? undefined : Math.round(value);
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.round(value)
+    : undefined;
 };
 
 export const setPartPosition = (
