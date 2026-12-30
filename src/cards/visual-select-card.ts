@@ -34,6 +34,9 @@ const picturedParts = (config: SelectConfig): PartConfig[] =>
 export class VisualSelectCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
+  /** Set by the dashboard in the card editor: nothing is sent from there. */
+  @property({ type: Boolean }) public preview = false;
+
   @state() private _config?: VisualSelectCardConfig;
 
   private _parts: PartConfig[] = [];
@@ -62,7 +65,7 @@ export class VisualSelectCard extends LitElement {
     const title =
       name ?? this.hass.states[entity]?.attributes.friendly_name ?? entity;
 
-    return html`<ha-card>
+    return html`<ha-card ?inert=${this.preview}>
       <button type="button" class="name" @click=${this._moreInfo}>
         ${title}
       </button>
@@ -72,6 +75,7 @@ export class VisualSelectCard extends LitElement {
         .parts=${this._parts}
         .slats=${this._config.slats ?? "horizontal"}
         .label=${title}
+        .preview=${this.preview}
       ></visual-cards-options>
     </ha-card>`;
   }

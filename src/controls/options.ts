@@ -75,6 +75,9 @@ export class VisualCardsOptions extends LitElement {
 
   @property() public label = "";
 
+  /** Shown in the card editor: nothing is sent from there. */
+  @property({ type: Boolean }) public preview = false;
+
   @queryAll(".option") private _buttons!: NodeListOf<HTMLElement>;
 
   @state() private _width = 0;
@@ -233,7 +236,11 @@ export class VisualCardsOptions extends LitElement {
   private _click = (ev: Event & { currentTarget: HTMLElement }) => {
     const { option } = ev.currentTarget.dataset;
 
-    if (option !== undefined && !this._pending.isRepeat(option)) {
+    if (
+      option !== undefined &&
+      !this.preview &&
+      !this._pending.isRepeat(option)
+    ) {
       if (option !== (this._pending.option ?? this._stateObj?.state)) {
         this._send(option);
       } else if (this.config.selected_tap_action) {

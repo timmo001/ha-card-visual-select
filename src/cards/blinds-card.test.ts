@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+import type { HassEntity } from "home-assistant-js-websocket";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "./blinds-card";
+import type { BlindsCard } from "./blinds-card";
+import "./visual-select-card";
+import type { VisualSelectCard } from "./visual-select-card";
+
+const COVER = "cover.left";
+const SELECT = "input_select.blinds";
+
+const callService = vi.fn(async () => ({}));
+
+const entity = (
+  entity_id: string,
+  state: string,
+  attributes: HassEntity["attributes"]
+): HassEntity => ({
+  entity_id,
+  state,
+  attributes,
+  last_changed: "",
+  last_updated: "",
+  context: { id: "", user_id: null, parent_id: null },
+});
+
+let card: BlindsCard | VisualSelectCard | undefined;
+
+const show = async (
+  created: BlindsCard | VisualSelectCard,
+  preview: boolean,
+  cover = entity(COVER, "opening", {
+    current_tilt_position: 20,
+    supported_features: 240,
+  })
+) => {
+  card = created;
+  card.preview = preview;
+  card.hass = {
+    states: {
+      [COVER]: cover,
+      [SELECT]: entity(SELECT, "One", { options: ["One", "Two"] }),
+    },
+    callService,
+    formatEntityState: (stateObj, state) => state ?? stateObj.state,
+  };
+  document.body.append(card);
+  await card.updateComplete;
+  // The options draw after the card does
+  await Promise.resolve();
+};
+
+const inside = (root: ParentNode, selector: string) => {
+  const found = root.querySelector(selector);
+
+  if (!(found instanceof HTMLElement)) {
+    throw new Error(`${selector} isn't shown`);
+  }
+
+  return found;
+};
+
+const pickTwo = (shown: BlindsCard | VisualSelectCard) => {
+  const { shadowRoot } = inside(shown.renderRoot, "visual-cards-options");
+
+  if (shadowRoot) {
+    inside(shadowRoot, '[data-option="Two"]').click();
+  }
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  callService.mockClear();
+});
+
+afterEach(() => {
+  card?.remove();
+  vi.useRealTimers();
+});
+
+describe.each([
+  { where: "on a dashboard", preview: false, calls: 1 },
+  { where: "in the card editor's preview", preview: true, calls: 0 },
+])("$where", ({ preview, calls }) => {
+  const showBlinds = async () => {
+    const created = document.createElement("blinds-card");
+    created.setConfig({
+      type: "custom:blinds-card",
+      parts: [{ entity: COVER, kind: "tilt" }],
+      setting: { entity: SELECT },
+    });
+    await show(created, preview);
+
+    return created;
+  };
+
+  it(`sends ${calls} for a drag`, async () => {
+    const shown = await showBlinds();
+    inside(shown.renderRoot, "visual-cards-slider").dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: 60 } })
+    );
+
+    expect(callService).toHaveBeenCalledTimes(calls);
+  });
+
+  it(`sends ${calls} for a stop`, async () => {
+    const shown = await showBlinds();
+    inside(shown.renderRoot, ".stop").click();
+
+    expect(callService).toHaveBeenCalledTimes(calls);
+  });
+
+  it(`sends ${calls} for a pick`, async () => {
+    pickTwo(await showBlinds());
+
+    expect(callService).toHaveBeenCalledTimes(calls);
+  });
+
+  it(`sends ${calls} for a pick on the select's own card`, async () => {
+    const created = document.createElement("visual-select-card");
+    created.setConfig({ type: "custom:visual-select-card", entity: SELECT });
+    await show(created, preview);
+    pickTwo(created);
+
+    expect(callService).toHaveBeenCalledTimes(calls);
+  });
+});

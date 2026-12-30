@@ -69,6 +69,9 @@ const KNOB_TRAVEL = 0.66;
 export class BlindsCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
+  /** Set by the dashboard in the card editor: nothing is sent from there. */
+  @property({ type: Boolean }) public preview = false;
+
   @state() private _config?: BlindsCardConfig;
 
   @state() private _drags: Record<string, number | undefined> = {};
@@ -239,7 +242,7 @@ export class BlindsCard extends LitElement {
     const layout = config.layout ?? "drawing";
     const parts = config.parts.map((part) => this._view(hass, part));
 
-    return html`<ha-card class=${layout}>
+    return html`<ha-card class=${layout} ?inert=${this.preview}>
       ${
         config.setting
           ? html`<visual-cards-options
@@ -251,6 +254,7 @@ export class BlindsCard extends LitElement {
                 hass.states[config.setting.entity]?.attributes.friendly_name ??
                 config.setting.entity
               }
+              .preview=${this.preview}
               @option-sent=${this._settingSent}
             ></visual-cards-options>`
           : nothing
@@ -485,7 +489,7 @@ export class BlindsCard extends LitElement {
     this._drags = { ...this._drags, [entity]: undefined };
     const pending = this._pending.get(entity);
 
-    if (!this.hass || !pending) {
+    if (!this.hass || !pending || this.preview) {
       return;
     }
 
@@ -500,7 +504,7 @@ export class BlindsCard extends LitElement {
   }
 
   private _stop({ config }: PartView) {
-    if (this.hass) {
+    if (this.hass && !this.preview) {
       this._pending.get(config.entity)?.clear();
       this._motion.get(config.entity)?.clear();
       // The dashboard shows its own message when an action fails
