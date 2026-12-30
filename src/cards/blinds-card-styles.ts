@@ -48,6 +48,7 @@ export const blindsCardStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
   .name {
+    min-width: 44px;
     max-width: 100%;
     padding: 4px 8px 0;
     background: none;
@@ -378,7 +379,8 @@ export const blindsCardStyles = css`
     align-items: flex-start;
   }
   .row .name {
-    padding: 0 4px;
+    padding: 2px 4px;
+    text-align: start;
   }
   .row .value,
   .row .stop {

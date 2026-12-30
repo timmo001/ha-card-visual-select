@@ -126,7 +126,7 @@ export class VisualCardsOptions extends LitElement {
 
   private _columns(count: number): number {
     if (this.config.columns) {
-      return Math.max(1, this.config.columns);
+      return Math.max(1, Math.min(count, this.config.columns));
     }
 
     const fit = Math.max(
@@ -150,7 +150,7 @@ export class VisualCardsOptions extends LitElement {
           available.length ? available : configured?.map(({ option }) => option)
         );
 
-    if (!options.length) {
+    if (!stateObj || !options.length) {
       return html`<div class="empty">
         ${stateObj ? this.hass.formatEntityState(stateObj) : `${this.config.entity} not found`}
       </div>`;
@@ -313,6 +313,7 @@ export class VisualCardsOptions extends LitElement {
     .group {
       display: grid;
       grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      grid-auto-rows: 1fr;
       gap: 8px;
     }
     .empty {
@@ -327,6 +328,7 @@ export class VisualCardsOptions extends LitElement {
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       min-width: 0;
       margin: 0;

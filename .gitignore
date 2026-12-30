@@ -7,5 +7,9 @@ dist
 .vscode/settings.json
 .idea
 
+# mise
+.mise/
+mise.lock
+
 # Temp
 temp/
