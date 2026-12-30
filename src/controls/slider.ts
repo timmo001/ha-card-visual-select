@@ -18,15 +18,33 @@ const DRAG_FROM = 6;
 const SCROLL_REST = 250;
 const KEYS_REST = 600;
 
-let lastScroll = -Infinity;
+/** When each part of the page last scrolled. */
+const scrolls = new WeakMap<EventTarget, number>();
 
 window.addEventListener(
   "scroll",
-  () => {
-    lastScroll = performance.now();
+  (ev) => {
+    if (ev.target) {
+      scrolls.set(ev.target, performance.now());
+    }
   },
   { capture: true, passive: true }
 );
+
+/** Only what the slider is in counts: another card can scroll by itself. */
+const justScrolled = (slider: Node) => {
+  let node: Node | null = slider;
+
+  while (node) {
+    if (performance.now() - (scrolls.get(node) ?? -Infinity) < SCROLL_REST) {
+      return true;
+    }
+
+    node = node instanceof ShadowRoot ? node.host : node.parentNode;
+  }
+
+  return false;
+};
 
 /** As a click beside anything that takes the focus does. */
 const blurFocused = () => {
@@ -173,7 +191,7 @@ export class VisualCardsSlider extends LitElement {
     // A pen scrolls the page too
     const touch = ev.pointerType !== "mouse";
 
-    if (touch && performance.now() - lastScroll < SCROLL_REST) {
+    if (touch && justScrolled(this)) {
       return;
     }
 
