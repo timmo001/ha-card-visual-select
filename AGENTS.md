@@ -1,0 +1,24 @@
+# Visual cards
+
+Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blinds-card`, in Lit and TypeScript, built into one module, `dist/visual-cards.js`.
+
+## Layout
+
+- `src/visual-cards.ts`: the entry point
+- `src/cards/`: the two cards
+- `src/controls/options.ts`: the radio group both cards use
+- `src/controls/slider.ts`: the slider behind every control, with the rules for touch
+- `src/controls/settle.ts`: what was asked for, until Home Assistant catches up
+- `src/drawing/`: `geometry.ts` places the slats, `picture.ts` draws small pictures and `window.ts` the large one
+- `src/parts.ts`: how a cover is read and moved
+- `src/ha/types.ts`: the parts of the frontend's `hass` the cards use
+
+## Rules
+
+- These move real motors. Send once, on release, and never let a page scroll move a cover.
+- Never try a change on a real home: use a throwaway Home Assistant with template covers.
+- Tests cover what could break unnoticed: position to angle, and requests that aren't confirmed.
+
+## Checks
+
+`mise run check` runs lint, the format check, the tests and the build.
