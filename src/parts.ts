@@ -105,6 +105,10 @@ export const partActions = (
   );
 };
 
+export const canStop = (part: PartConfig, stateObj: HassEntity | undefined) =>
+  isAvailable(stateObj) &&
+  supports(stateObj, (usesTilt(part, stateObj) ? TILT : PLAIN).stop);
+
 export const runPart = (
   hass: HomeAssistant,
   part: PartConfig,

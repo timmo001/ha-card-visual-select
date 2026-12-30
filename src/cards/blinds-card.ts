@@ -23,7 +23,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { checkSelect, type SelectConfig } from "../controls/options";
 import "../controls/options";
-import { CLOSE_ENOUGH, Motion, PendingPosition } from "../controls/settle";
+import { PendingPosition } from "../controls/settle";
 import "../controls/slider";
 import { slatTurn, STACK } from "../drawing/geometry";
 import "../drawing/window";
@@ -34,6 +34,7 @@ import {
   type LovelaceGridOptions,
 } from "../ha/types";
 import {
+  canStop,
   isAvailable,
   isMoving,
   partActions,
@@ -64,8 +65,8 @@ interface PartView {
   /** Where it's being dragged or was asked to go, or else where it is. */
   wanted?: number;
   dragging: boolean;
-  /** Moving, or asked to. */
-  busy: boolean;
+  /** Always, not only on its way: a cover can say late, or never, that it moves. */
+  stops: boolean;
   /** What it can do in place of going to a position. */
   actions?: CoverAction[];
 }
@@ -103,8 +104,6 @@ export class BlindsCard extends LitElement {
 
   private _pending = new Map<string, PendingPosition>();
 
-  private _motion = new Map<string, Motion>();
-
   public setConfig(config: BlindsCardConfig): void {
     if (!Array.isArray(config.parts) || !config.parts.length) {
       throw new Error("Set parts to a list of covers");
@@ -135,12 +134,6 @@ export class BlindsCard extends LitElement {
         new PendingPosition(() => this.requestUpdate()),
       ])
     );
-    this._motion = new Map(
-      config.parts.map((part) => [
-        part.entity,
-        new Motion(() => this.requestUpdate()),
-      ])
-    );
     this._config = config;
   }
 
@@ -157,34 +150,9 @@ export class BlindsCard extends LitElement {
     this._clearPending();
   }
 
-  private _clearPending() {
-    for (const waiting of [
-      ...this._pending.values(),
-      ...this._motion.values(),
-    ]) {
-      waiting.clear();
-    }
-  }
-
-  /** A setting moves the parts itself: its picture tells which. */
-  private _settingSent = (ev: CustomEvent<{ option: string }>) => {
-    this._clearPending();
-
-    const picture = this._config?.setting?.options?.find(
-      ({ option }) => option === ev.detail.option
-    )?.picture;
-
-    for (const part of this._config?.parts ?? []) {
-      const goal = picture?.[part.entity];
-      const position = partPosition(part, this.hass?.states[part.entity]);
-
-      if (
-        goal !== undefined &&
-        position !== undefined &&
-        Math.abs(goal - position) > CLOSE_ENOUGH
-      ) {
-        this._motion.get(part.entity)?.expect();
-      }
+  private _clearPending = () => {
+    for (const pending of this._pending.values()) {
+      pending.clear();
     }
   };
 
@@ -217,20 +185,10 @@ export class BlindsCard extends LitElement {
     for (const part of this._config?.parts ?? []) {
       const stateObj = this.hass?.states[part.entity];
 
-      const before = old?.states[part.entity];
-
-      if (stateObj && stateObj !== before) {
-        const position = partPosition(part, stateObj);
-        const from = partPosition(part, before);
+      if (stateObj && stateObj !== old?.states[part.entity]) {
         this._pending
           .get(part.entity)
-          ?.stateChanged(position, isMoving(stateObj));
-
-        if (isMoving(before) && !isMoving(stateObj)) {
-          this._motion.get(part.entity)?.clear();
-        } else if (from !== undefined && from !== position) {
-          this._motion.get(part.entity)?.positionChanged();
-        }
+          ?.stateChanged(partPosition(part, stateObj), isMoving(stateObj));
       }
     }
   }
@@ -250,11 +208,7 @@ export class BlindsCard extends LitElement {
       wanted: available ? (drag ?? asked ?? position) : undefined,
       dragging: drag !== undefined,
       actions: partActions(config, stateObj),
-      busy:
-        available &&
-        (asked !== undefined ||
-          isMoving(stateObj) ||
-          this._motion.get(config.entity)?.active === true),
+      stops: canStop(config, stateObj),
     };
   }
 
@@ -281,7 +235,7 @@ export class BlindsCard extends LitElement {
                 config.setting.entity
               }
               .preview=${this.preview}
-              @option-sent=${this._settingSent}
+              @option-sent=${this._clearPending}
             ></visual-cards-options>`
           : nothing
       }
@@ -535,7 +489,7 @@ export class BlindsCard extends LitElement {
         ${part.name}
       </button>
       ${
-        part.busy && !part.actions
+        part.stops && !part.actions
           ? html`<button
               type="button"
               class="stop"
@@ -573,7 +527,6 @@ export class BlindsCard extends LitElement {
   private _run(config: PartConfig, action: CoverAction) {
     if (this.hass && !this.preview) {
       this._pending.get(config.entity)?.clear();
-      this._motion.get(config.entity)?.clear();
       // The dashboard shows its own message when an action fails
       runPart(this.hass, config, action).catch(() => undefined);
     }

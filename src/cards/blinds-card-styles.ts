@@ -32,7 +32,7 @@ export const blindsCardStyles = css`
     justify-content: space-evenly;
   }
 
-  /* The name, with the value or the stop button in its place */
+  /* The name, with the value, on the stop button if it has one */
   .foot {
     display: flex;
     flex-direction: column;
@@ -83,7 +83,7 @@ export const blindsCardStyles = css`
     gap: 6px;
     padding: 0 14px;
     border-radius: 16px;
-    background: color-mix(in srgb, var(--blinds-color) 20%, transparent);
+    background: color-mix(in srgb, var(--disabled-color) 20%, transparent);
     color: var(--primary-text-color);
   }
   .stop svg {

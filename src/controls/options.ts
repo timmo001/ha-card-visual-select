@@ -294,7 +294,7 @@ export class VisualCardsOptions extends LitElement {
     }
 
     this._pending.pick(option, current);
-    this.dispatchEvent(new CustomEvent("option-sent", { detail: { option } }));
+    this.dispatchEvent(new CustomEvent("option-sent"));
     this.hass
       .callService(
         this.config.entity.split(".")[0],
