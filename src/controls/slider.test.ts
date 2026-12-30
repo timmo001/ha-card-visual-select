@@ -6,12 +6,15 @@ import type { VisualCardsSlider } from "./slider";
 let slider: VisualCardsSlider;
 let sent: number[];
 
+const capture = vi.fn();
+
 /** 100 px each way, so a pixel is a percent. */
 const setUp = async (options: Partial<VisualCardsSlider> = {}) => {
   slider = document.createElement("visual-cards-slider");
   Object.assign(slider, { value: 20, label: "Left", ...options });
   slider.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
-  slider.setPointerCapture = vi.fn();
+  slider.setPointerCapture = capture;
+  slider.hasPointerCapture = () => false;
   slider.addEventListener("value-changed", (ev) => {
     if (ev instanceof CustomEvent) {
       sent.push(ev.detail.value);
@@ -31,6 +34,7 @@ const pointer = (
     new PointerEvent(type, {
       bubbles: true,
       pointerId: 1,
+      isPrimary: true,
       pointerType: "mouse",
       button: type === "pointermove" ? -1 : 0,
       buttons: type === "pointerup" ? 0 : 1,
@@ -42,6 +46,7 @@ const pointer = (
 
 beforeEach(() => {
   sent = [];
+  capture.mockClear();
 });
 
 afterEach(() => {
@@ -78,4 +83,71 @@ describe("a tap", () => {
       expect(sent).toEqual([]);
     }
   );
+});
+
+describe("a press that ends unseen", () => {
+  it("is followed until it ends, wherever that is", async () => {
+    await setUp();
+    pointer("pointerdown", 20, 50);
+
+    expect(capture).toHaveBeenCalledWith(1);
+  });
+
+  it("sends nothing when the mouse comes back with no button held", async () => {
+    await setUp({ relative: true });
+    pointer("pointerdown", 20, 50);
+    pointer("pointermove", 60, 50, { buttons: 0 });
+    pointer("pointermove", 80, 50, { buttons: 0 });
+    pointer("pointerup", 80, 50);
+
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing on the next click", async () => {
+    await setUp({ relative: true });
+    pointer("pointerdown", 20, 50);
+    pointer("pointerdown", 67, 50);
+    pointer("pointerup", 67, 50);
+
+    expect(sent).toEqual([]);
+  });
+
+  it("sends nothing when the capture is lost", async () => {
+    await setUp();
+    pointer("pointerdown", 20, 50);
+    pointer("pointermove", 60, 50);
+    pointer("lostpointercapture", 60, 50);
+    pointer("pointerup", 60, 50);
+
+    expect(sent).toEqual([]);
+  });
+
+  it("goes on when it takes the capture from what's inside it", async () => {
+    await setUp();
+    const inside = document.createElement("div");
+    slider.append(inside);
+    pointer("pointerdown", 20, 50);
+    pointer("pointermove", 60, 50);
+    inside.dispatchEvent(
+      new PointerEvent("lostpointercapture", { bubbles: true, pointerId: 1 })
+    );
+    pointer("pointerup", 60, 50);
+
+    expect(sent).toEqual([60]);
+  });
+});
+
+describe("Escape", () => {
+  it("cancels a drag, wherever the focus is", async () => {
+    await setUp();
+    pointer("pointerdown", 20, 50);
+    pointer("pointermove", 60, 50);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
+    pointer("pointermove", 70, 50);
+    pointer("pointerup", 70, 50);
+
+    expect(sent).toEqual([]);
+  });
 });

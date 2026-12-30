@@ -73,6 +73,12 @@ export class VisualCardsSlider extends LitElement {
     this.addEventListener("pointermove", this._pointerMove);
     this.addEventListener("pointerup", this._pointerUp);
     this.addEventListener("pointercancel", this._cancel);
+    this.addEventListener("lostpointercapture", (ev) => {
+      // Taking the capture over from what's inside it says so here too
+      if (ev.target === this && ev.pointerId === this._drag?.pointerId) {
+        this._cancel();
+      }
+    });
     this.addEventListener("keydown", this._keyDown);
     this.addEventListener("blur", this._sendKeys);
     this.addEventListener("contextmenu", (ev) => {
@@ -153,9 +159,12 @@ export class VisualCardsSlider extends LitElement {
   }
 
   private _pointerDown = (ev: PointerEvent) => {
-    if (this.disabled || this._drag || ev.button !== 0) {
+    if (this.disabled || !ev.isPrimary || ev.button !== 0) {
       return;
     }
+
+    // Its end was missed
+    this._cancel();
 
     const touch = ev.pointerType === "touch";
 
@@ -173,6 +182,12 @@ export class VisualCardsSlider extends LitElement {
     };
 
     this._drag = drag;
+    window.addEventListener("keydown", this._escape, { capture: true });
+
+    // A finger may still turn out to be scrolling
+    if (!touch) {
+      this.setPointerCapture(ev.pointerId);
+    }
 
     if (touch && this.axis === "y") {
       this._holdTimer = setTimeout(() => {
@@ -187,6 +202,13 @@ export class VisualCardsSlider extends LitElement {
     const drag = this._drag;
 
     if (!drag || ev.pointerId !== drag.pointerId) {
+      return;
+    }
+
+    // Let go where this couldn't see it
+    if ((ev.buttons & 1) === 0) {
+      this._cancel();
+
       return;
     }
 
@@ -244,9 +266,24 @@ export class VisualCardsSlider extends LitElement {
     this._end();
   };
 
+  private _escape = (ev: KeyboardEvent) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._cancel();
+    }
+  };
+
   private _end() {
     clearTimeout(this._holdTimer);
+    window.removeEventListener("keydown", this._escape, { capture: true });
+    const pointerId = this._drag?.pointerId;
     this._drag = undefined;
+
+    if (pointerId !== undefined && this.hasPointerCapture(pointerId)) {
+      this.releasePointerCapture(pointerId);
+    }
+
     this.toggleAttribute("held", false);
   }
 
