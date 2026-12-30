@@ -78,6 +78,10 @@ export class VisualCardsSlider extends LitElement {
         this._cancel();
       }
     });
+    // Only Tab gives it the keyboard. After a click, Page Down is for the page
+    this.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+    });
     this.addEventListener("keydown", this._keyDown);
     this.addEventListener("blur", this._sendKeys);
     this.addEventListener("contextmenu", (ev) => {

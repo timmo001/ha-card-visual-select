@@ -85,6 +85,16 @@ describe("a tap", () => {
   );
 });
 
+describe("a click", () => {
+  it("leaves the keyboard to the page", async () => {
+    await setUp();
+    const mousedown = new MouseEvent("mousedown", { cancelable: true });
+    slider.dispatchEvent(mousedown);
+
+    expect(mousedown.defaultPrevented).toBe(true);
+  });
+});
+
 describe("a press that ends unseen", () => {
   it("is followed until it ends, wherever that is", async () => {
     await setUp();
