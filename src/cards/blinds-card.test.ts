@@ -125,3 +125,43 @@ describe.each([
     expect(callService).toHaveBeenCalledTimes(calls);
   });
 });
+
+describe("a cover with no position", () => {
+  it.each([
+    { features: 240, expected: ["Open", "Stop", "Close"], tilt: "_tilt" },
+    { features: 3, expected: ["Open", "Close"], tilt: "" },
+  ])(
+    "has the buttons it supports, not a slider: $features",
+    async ({ features, expected, tilt }) => {
+      const created = document.createElement("blinds-card");
+      created.setConfig({
+        type: "custom:blinds-card",
+        parts: [{ entity: COVER, name: "Left", kind: "tilt" }],
+      });
+      await show(
+        created,
+        false,
+        entity(COVER, "open", { supported_features: features })
+      );
+
+      const root = created.renderRoot;
+
+      expect(root.querySelector("visual-cards-slider")).toBeNull();
+      expect(
+        [...root.querySelectorAll(".actions button")].map((button) =>
+          button.getAttribute("aria-label")
+        )
+      ).toEqual(expected.map((action) => `${action} Left`));
+
+      inside(root, '[aria-label="Open Left"]').click();
+
+      expect(callService).toHaveBeenCalledTimes(1);
+      expect(callService).toHaveBeenCalledWith(
+        "cover",
+        `open_cover${tilt}`,
+        {},
+        { entity_id: COVER }
+      );
+    }
+  );
+});

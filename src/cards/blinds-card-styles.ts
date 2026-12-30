@@ -311,6 +311,56 @@ export const blindsCardStyles = css`
     opacity: 0.5;
   }
 
+  /* In a slider's place, for a cover without a position */
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .actions.upright {
+    flex-direction: column;
+  }
+  .pane .actions {
+    position: absolute;
+    inset: 0;
+  }
+  .sliders .actions {
+    height: 180px;
+  }
+  .row .actions {
+    flex: 1;
+  }
+  .row .actions button {
+    flex: 1;
+  }
+  .actions button {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--ha-border-radius-lg, 12px);
+    background: color-mix(
+      in srgb,
+      var(--disabled-color) 20%,
+      var(--card-background-color)
+    );
+    color: var(--primary-text-color);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .actions button:focus-visible {
+    outline: 2px solid var(--primary-color);
+  }
+  .actions svg {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin: auto;
+    fill: currentColor;
+  }
+
   /* The rows */
   .rows {
     display: flex;

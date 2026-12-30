@@ -17,12 +17,19 @@ export interface PartConfig {
   kind: PartKind;
 }
 
-const SET_TILT_POSITION = 128;
+export type CoverAction = "open" | "stop" | "close";
 
-/** A motor that turns slats can still report a plain position. */
+/** The bits of a cover's `supported_features`. */
+const PLAIN = { open: 1, close: 2, set: 4, stop: 8 };
+const TILT = { open: 16, close: 32, stop: 64, set: 128 };
+const ANY_TILT = 240;
+
+const supports = (stateObj: HassEntity, bits: number) =>
+  ((stateObj.attributes.supported_features ?? 0) & bits) !== 0;
+
+/** A motor that turns slats can still be a plain cover. */
 const usesTilt = (part: PartConfig, stateObj: HassEntity) =>
-  part.kind === "tilt" &&
-  ((stateObj.attributes.supported_features ?? 0) & SET_TILT_POSITION) !== 0;
+  part.kind === "tilt" && supports(stateObj, ANY_TILT);
 
 export const isAvailable = (
   stateObj: HassEntity | undefined
@@ -72,12 +79,43 @@ export const setPartPosition = (
       );
 };
 
-export const stopPart = (hass: HomeAssistant, part: PartConfig) => {
+/**
+ * What a cover that can't be put at a position can still do, or undefined for
+ * one that can. An unknown state counts too: some covers never know theirs.
+ */
+export const partActions = (
+  part: PartConfig,
+  stateObj: HassEntity | undefined
+): CoverAction[] | undefined => {
+  if (!stateObj || stateObj.state === "unavailable") {
+    return undefined;
+  }
+
+  const bits = usesTilt(part, stateObj) ? TILT : PLAIN;
+
+  if (
+    partPosition(part, stateObj) !== undefined &&
+    supports(stateObj, bits.set)
+  ) {
+    return undefined;
+  }
+
+  return (["open", "stop", "close"] as const).filter((action) =>
+    supports(stateObj, bits[action])
+  );
+};
+
+export const runPart = (
+  hass: HomeAssistant,
+  part: PartConfig,
+  action: CoverAction
+) => {
   const stateObj = hass.states[part.entity];
+  const tilt = stateObj && usesTilt(part, stateObj) ? "_tilt" : "";
 
   return hass.callService(
     "cover",
-    stateObj && usesTilt(part, stateObj) ? "stop_cover_tilt" : "stop_cover",
+    `${action}_cover${tilt}`,
     {},
     { entity_id: part.entity }
   );

@@ -4,6 +4,13 @@
  * @module
  */
 import {
+  mdiArrowCollapseHorizontal,
+  mdiArrowDown,
+  mdiArrowExpandHorizontal,
+  mdiArrowUp,
+  mdiStop,
+} from "@mdi/js";
+import {
   html,
   LitElement,
   nothing,
@@ -29,9 +36,11 @@ import {
 import {
   isAvailable,
   isMoving,
+  partActions,
   partPosition,
+  runPart,
   setPartPosition,
-  stopPart,
+  type CoverAction,
   type PartConfig,
   type Slats,
 } from "../parts";
@@ -57,7 +66,23 @@ interface PartView {
   dragging: boolean;
   /** Moving, or asked to. */
   busy: boolean;
+  /** What it can do in place of going to a position. */
+  actions?: CoverAction[];
 }
+
+const ACTIONS = {
+  open: {
+    label: "Open",
+    tilt: mdiArrowUp,
+    slide: mdiArrowExpandHorizontal,
+  },
+  stop: { label: "Stop", tilt: mdiStop, slide: mdiStop },
+  close: {
+    label: "Close",
+    tilt: mdiArrowDown,
+    slide: mdiArrowCollapseHorizontal,
+  },
+};
 
 const LAYOUTS: Layout[] = ["drawing", "sliders", "compact"];
 const TICKS = [5, 20, 35, 50, 65, 80, 95];
@@ -224,6 +249,7 @@ export class BlindsCard extends LitElement {
       position,
       wanted: available ? (drag ?? asked ?? position) : undefined,
       dragging: drag !== undefined,
+      actions: partActions(config, stateObj),
       busy:
         available &&
         (asked !== undefined ||
@@ -397,6 +423,10 @@ export class BlindsCard extends LitElement {
     content: TemplateResult | typeof nothing,
     className = ""
   ) {
+    if (part.actions) {
+      return this._renderActions(part, options.axis === "y");
+    }
+
     const { entity } = part.config;
 
     return html`<visual-cards-slider
@@ -415,6 +445,26 @@ export class BlindsCard extends LitElement {
         this._set(part, ev.detail.value)}
       >${content}</visual-cards-slider
     >`;
+  }
+
+  private _renderActions(
+    { actions = [], config, name }: PartView,
+    upright: boolean
+  ) {
+    return html`<div class=${classMap({ actions: true, upright })}>
+      ${actions.map(
+        (action) =>
+          html`<button
+            type="button"
+            aria-label=${`${ACTIONS[action].label} ${name}`}
+            @click=${() => this._run(config, action)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d=${ACTIONS[action][config.kind]}></path>
+            </svg>
+          </button>`
+      )}
+    </div>`;
   }
 
   private _renderSlider(part: PartView, axis: "x" | "y") {
@@ -485,12 +535,12 @@ export class BlindsCard extends LitElement {
         ${part.name}
       </button>
       ${
-        part.busy
+        part.busy && !part.actions
           ? html`<button
               type="button"
               class="stop"
               aria-label=${`Stop ${part.name}`}
-              @click=${() => this._stop(part)}
+              @click=${() => this._run(part.config, "stop")}
             >
               <svg viewBox="0 0 10 10" aria-hidden="true">
                 <rect width="10" height="10" rx="2"></rect></svg
@@ -520,12 +570,12 @@ export class BlindsCard extends LitElement {
     setPartPosition(this.hass, part.config, value).catch(() => pending.clear());
   }
 
-  private _stop({ config }: PartView) {
+  private _run(config: PartConfig, action: CoverAction) {
     if (this.hass && !this.preview) {
       this._pending.get(config.entity)?.clear();
       this._motion.get(config.entity)?.clear();
       // The dashboard shows its own message when an action fails
-      stopPart(this.hass, config).catch(() => undefined);
+      runPart(this.hass, config, action).catch(() => undefined);
     }
   }
 
