@@ -111,7 +111,8 @@ export class VisualCardsSlider extends LitElement {
       blurFocused();
     });
     this.addEventListener("keydown", this._keyDown);
-    this.addEventListener("blur", this._sendKeys);
+    // Removing it from the page blurs it first, which isn't leaving it
+    this.addEventListener("blur", () => queueMicrotask(this._sendKeys));
     this.addEventListener("contextmenu", (ev) => {
       if (this._drag) {
         ev.preventDefault();
