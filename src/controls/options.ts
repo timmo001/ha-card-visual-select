@@ -310,7 +310,10 @@ export class VisualCardsOptions extends LitElement {
       color: var(--secondary-text-color);
     }
     .option {
-      --color: var(--option-color, var(--primary-color));
+      --color: var(
+        --option-color,
+        var(--visual-cards-color, var(--primary-color))
+      );
       position: relative;
       display: flex;
       flex-direction: column;
@@ -364,10 +367,6 @@ export class VisualCardsOptions extends LitElement {
       transform: none;
     }
     .label {
-      display: flex;
-      flex: 1;
-      align-items: center;
-      justify-content: center;
       max-width: 100%;
       font-size: var(--ha-font-size-s, 12px);
       line-height: 1.25;

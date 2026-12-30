@@ -273,8 +273,14 @@ export class BlindsCard extends LitElement {
               : nothing
           }
         </div>
-        ${tilt ? this._renderSlider(tilt, "x") : nothing}
-        <div class="feet">${parts.map((part) => this._renderFoot(part))}</div>
+        <div class="row">
+          ${slide ? this._renderFoot(slide) : nothing}
+          ${
+            tilt
+              ? html`${this._renderFoot(tilt)} ${this._renderSlider(tilt, "x")}`
+              : nothing
+          }
+        </div>
       </div>`;
     }
 

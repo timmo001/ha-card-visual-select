@@ -141,7 +141,9 @@ export class VisualCardsWindow extends LitElement {
     const slats = venetianSlats(tilt, box, {
       count: Math.max(3, Math.round(box.height / VENETIAN_PITCH)),
       thin: 2,
-      lean: Math.min(12, width * 0.1),
+      lean: Math.min(14, width * 0.12),
+      closedLean: 1.5,
+      fill: 1,
     });
 
     return svg`

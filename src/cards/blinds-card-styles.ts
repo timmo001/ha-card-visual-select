@@ -13,6 +13,10 @@ export const blindsCardStyles = css`
     padding: 10px;
   }
 
+  visual-cards-options {
+    --visual-cards-color: var(--blinds-color);
+  }
+
   .columns {
     display: flex;
     gap: 8px;
@@ -115,15 +119,15 @@ export const blindsCardStyles = css`
   .gauge {
     position: absolute;
     inset-block: 18px 10px;
-    right: 6px;
-    width: 12px;
+    right: 7px;
+    width: 8px;
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.22);
     transition: background-color 180ms;
   }
   .ball {
     position: absolute;
-    left: -1px;
+    left: -3px;
     bottom: calc(var(--at) * (100% - 14px));
     width: 14px;
     height: 14px;
@@ -141,7 +145,7 @@ export const blindsCardStyles = css`
   .door {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
   }
   .door .pane {
     height: 180px;
@@ -164,14 +168,6 @@ export const blindsCardStyles = css`
     inset: 14px 9px;
     border-inline: 2px solid #5f6a74;
   }
-  .feet {
-    display: flex;
-    justify-content: space-around;
-  }
-  .feet .foot {
-    flex: 1;
-  }
-
   /* The sliders */
   .slider {
     border-radius: var(--ha-border-radius-lg, 12px);
@@ -179,7 +175,7 @@ export const blindsCardStyles = css`
   .track {
     position: relative;
     height: 42px;
-    border-radius: inherit;
+    border-radius: var(--ha-border-radius-lg, 12px);
     overflow: hidden;
     background: color-mix(in srgb, var(--disabled-color) 20%, transparent);
   }
@@ -284,24 +280,24 @@ export const blindsCardStyles = css`
     gap: 8px;
     min-height: 48px;
   }
-  .compact .foot {
-    flex: 0 0 92px;
+  .row .foot {
+    flex: 0 0 84px;
     align-items: flex-start;
   }
-  .compact .name {
+  .row .name {
     padding: 0 4px;
   }
-  .compact .value,
-  .compact .stop {
+  .row .value,
+  .row .stop {
     height: 28px;
     line-height: 20px;
     padding-inline: 4px;
   }
-  .compact .stop {
+  .row .stop {
     line-height: 28px;
     padding-inline: 10px;
   }
-  .compact .slider {
+  .row .slider {
     flex: 1;
     min-width: 0;
   }

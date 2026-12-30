@@ -50,25 +50,29 @@ export interface VenetianOptions {
   count: number;
   /** How tall a slat is when it's seen edge on. */
   thin: number;
-  /** How far the slats can lean to the side. */
+  /** How far the slats lean to the side when part turned. */
   lean: number;
+  /** And when closed, which tells closed up from closed down. */
+  closedLean: number;
+  /** How much of the space between two slats a closed one fills. */
+  fill: number;
 }
 
 /** Level slats, seen a little from the left: they lean as they turn. */
 export const venetianSlats = (
   tilt: number,
   box: Box,
-  { count, thin, lean: mostLean }: VenetianOptions
+  { count, thin, lean: mostLean, closedLean, fill }: VenetianOptions
 ): VenetianSlat[] => {
   const turn = slatTurn(tilt);
   const amount = Math.abs(turn);
   const pitch = box.height / count;
   // Quicker at first, so a slight turn is seen
-  const height = thin + (pitch * 0.88 - thin) * amount ** 0.8;
+  const height = thin + (pitch * fill - thin) * amount ** 0.8;
 
-  // Most when half turned, and some left when closed, to tell up from down
   const lean =
-    mostLean * Math.min(1, amount * 4) * (1 - 0.45 * Math.max(0, amount - 0.5));
+    (mostLean + (closedLean - mostLean) * amount ** 2) *
+    Math.min(1, amount * 5);
 
   const up = turn > 0;
   const right = box.x + box.width;

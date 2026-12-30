@@ -27,7 +27,7 @@ const venetian = (tilt: number, x: number, width: number, lean: number) => svg`
   ${venetianSlats(
     tilt,
     { x: x + 1, y: TOP, width: width - 2, height: HEIGHT - TOP },
-    { count: 4, thin: 1.8, lean }
+    { count: 3, thin: 2, lean, closedLean: lean * 0.5, fill: 0.86 }
   ).map(({ corners }) => svg`<polygon points=${toPoints(corners)}></polygon>`)}
 `;
 
@@ -44,9 +44,9 @@ const hanging = (slide: number, tilt: number) => {
   const box: Box = { x: 0, y: TOP, width: WIDTH, height: HEIGHT - TOP };
 
   const slats = railSlats(slide, tilt, box, {
-    count: 6,
+    count: 5,
     thin: 3,
-    leastGap: 1.6,
+    leastGap: 1.2,
   });
 
   const last = slats[slats.length - 1];
@@ -89,12 +89,12 @@ export const settingPicture = (
       tilts.length ? average(tilts) : 50
     );
   } else if (Math.max(...tilts) - Math.min(...tilts) <= ALIKE) {
-    drawing = venetian(average(tilts), 0, WIDTH, 7);
+    drawing = venetian(average(tilts), 0, WIDTH, 11);
   } else {
     const gap = 3;
     const width = (WIDTH - gap * (tilts.length - 1)) / tilts.length;
     drawing = tilts.map((tilt, index) =>
-      venetian(tilt, index * (width + gap), width, 3)
+      venetian(tilt, index * (width + gap), width, 5)
     );
   }
 
