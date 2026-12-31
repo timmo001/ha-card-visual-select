@@ -1,0 +1,30 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    {
+      "action": "gh.write *",
+      "resource": "gh_api PATCH repos/timmo001/ha-card-visual-select",
+      "effect": "allow"
+    },
+    {
+      "action": "gh.write *",
+      "resource": "gh_api PUT repos/timmo001/ha-card-visual-select/vulnerability-alerts",
+      "effect": "allow"
+    },
+    {
+      "action": "gh.write *",
+      "resource": "gh_api PUT repos/timmo001/ha-card-visual-select/automated-security-fixes",
+      "effect": "allow"
+    },
+    {
+      "action": "gh.write *",
+      "resource": "gh_api PUT repos/timmo001/ha-card-visual-select/private-vulnerability-reporting",
+      "effect": "allow"
+    },
+    {
+      "action": "gh.write *",
+      "resource": "gh_api POST repos/timmo001/ha-card-visual-select/rulesets",
+      "effect": "allow"
+    }
+  ]
+}
