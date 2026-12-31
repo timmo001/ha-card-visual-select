@@ -71,6 +71,9 @@ export interface ActionConfig {
   action: string;
 }
 
+export const doesSomething = (action: ActionConfig | undefined) =>
+  action !== undefined && action.action !== "none";
+
 export interface CustomCardEntry {
   type: string;
   name: string;
