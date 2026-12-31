@@ -29,9 +29,17 @@ let ignored = false;
 const stop = (ev: Event) => {
   ev.stopImmediatePropagation();
 
+  const [target] = ev.composedPath();
+
   // Links and switches act on the click itself, and mousedown moves the focus.
-  // Touches keep scrolling the page
-  if (["click", "keydown", "mousedown"].includes(ev.type)) {
+  // The browser's own slider moves on the touch. Other touches keep scrolling
+  // the page
+  if (
+    ["click", "keydown", "mousedown"].includes(ev.type) ||
+    (ev.type === "touchstart" &&
+      (target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement))
+  ) {
     ev.preventDefault();
   }
 };
@@ -93,6 +101,6 @@ export const restPresses = () => {
   );
 
   for (const type of PRESSES) {
-    window.addEventListener(type, watch, true);
+    window.addEventListener(type, watch, { capture: true, passive: false });
   }
 };
