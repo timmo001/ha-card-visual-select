@@ -1,0 +1,22 @@
+---
+name: Release
+
+# yamllint disable-line rule:truthy
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: timmo001/workflows/.github/workflows/ha-card-release.yml@f6523bc2bea9b07400ddc83cf7dbfc278f054c36 # 20261229.0
+    with:
+      attest: true
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write

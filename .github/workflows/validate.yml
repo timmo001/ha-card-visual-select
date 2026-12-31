@@ -1,0 +1,14 @@
+---
+name: Marketplace Validate
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  validate:
+    uses: timmo001/workflows/.github/workflows/ha-card-validate.yml@f6523bc2bea9b07400ddc83cf7dbfc278f054c36 # 20261229.0

@@ -10,7 +10,17 @@
     "build": "rm -f dist/*.js && rolldown -c",
     "format": "prettier --write .",
     "lint": "oxlint",
-    "test": "vitest run --dir src"
+    "test": "vitest run --dir src",
+    "publish-to-local": "bash ./scripts/publish-to-local.sh"
+  },
+  "author": {
+    "name": "Aidan Timson",
+    "email": "aidan@timmo.dev",
+    "url": "https://timmo.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/timmo001/ha-card-visual-select"
   },
   "packageManager": "pnpm@12.31.0",
   "license": "Apache-2.0",
