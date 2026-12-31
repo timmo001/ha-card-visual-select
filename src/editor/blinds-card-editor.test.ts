@@ -79,8 +79,31 @@ beforeEach(async () => {
   editor.setConfig(written);
   editor.hass = hass;
   document.body.append(editor);
-  await vi.waitFor(() => button("Move down"));
+  await vi.waitFor(() => row("Closed"));
 });
+
+const row = (key: string) => {
+  const found = deep(editor.renderRoot).find(
+    (element) =>
+      element instanceof HTMLElement &&
+      element.dataset.key?.startsWith(key) === true
+  );
+
+  if (!found) {
+    throw new Error(`${key} isn't shown`);
+  }
+
+  return found;
+};
+
+const open = async (key: string) => {
+  row(key)
+    .querySelector("ha-expansion-panel")
+    ?.dispatchEvent(
+      new CustomEvent("expanded-will-change", { detail: { expanded: true } })
+    );
+  await vi.waitFor(() => button("Use where the blinds are now"));
+};
 
 afterEach(() => {
   editor.remove();
@@ -91,7 +114,22 @@ it("changes nothing by being opened", () => {
   expect(saved).not.toHaveBeenCalled();
 });
 
-it("only reads where the blinds are, and changes only that picture", () => {
+it("has no form in a row that's dragged: a finger drags a copy", async () => {
+  const forms = () => row("Closed").querySelectorAll("ha-form").length;
+
+  expect(forms()).toBe(0);
+  await open("Closed");
+  expect(forms()).toBeGreaterThan(0);
+
+  row("Closed")
+    .querySelector(".handle")
+    ?.dispatchEvent(new PointerEvent("pointermove", { buttons: 1 }));
+  await Promise.resolve();
+  expect(forms()).toBe(0);
+});
+
+it("only reads where the blinds are, and changes only that picture", async () => {
+  await open("Closed");
   button("Use where the blinds are now").click();
 
   expect(callService).not.toHaveBeenCalled();

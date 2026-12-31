@@ -15,6 +15,9 @@ export interface Row {
   key: string;
   name: string;
   secondary?: string;
+  /** In place of `secondary` while the row is closed: open, a field says it. */
+  summary?: string;
+  /** Only while the row is closed too. */
   picture?: unknown;
   /** Beside the row, where it's reached without opening it. */
   button: { label: string; path: string; press: () => void };
@@ -29,6 +32,12 @@ export class VisualCardsRows extends LitElement {
 
   @queryAll(".handle") private _handles!: NodeListOf<HTMLElement>;
 
+  /**
+   * The keys of the open rows. Only they have their content in the page: a
+   * finger drags a copy of a row, and Home Assistant's forms fail in a copy.
+   */
+  @state() private _open: ReadonlySet<string> = new Set();
+
   /** Told to a screen reader, which doesn't see a row move. */
   @state() private _said = "";
 
@@ -36,10 +45,26 @@ export class VisualCardsRows extends LitElement {
   public async open(key: string) {
     await this.updateComplete;
     const at = this.rows.findIndex((row) => row.key === key);
-    this._panels.forEach((panel, index) => {
+    const panels = [...this._panels];
+    this._open = new Set([key]);
+    panels.forEach((panel, index) => {
       panel.toggleAttribute("expanded", index === at);
     });
-    this._handles[at]?.focus();
+
+    // The only row has no handle
+    (this._handles.item(at) ?? panels[at]?.parentElement)?.focus();
+  }
+
+  private _toggled(key: string, open: boolean) {
+    const keys = new Set(this._open);
+
+    if (open) {
+      keys.add(key);
+    } else {
+      keys.delete(key);
+    }
+
+    this._open = keys;
   }
 
   protected override render() {
@@ -60,42 +85,42 @@ export class VisualCardsRows extends LitElement {
   }
 
   private _renderRow(row: Row, index: number) {
-    const { button, name } = row;
+    const { button, key, name } = row;
+    const open = this._open.has(key);
 
-    return html`<div class="row" role="listitem" data-key=${row.key}>
-      <div
-        class="handle"
-        role="button"
-        tabindex="0"
-        aria-label=${words.move(name)}
-        title=${words.moveHint}
-        @keydown=${(ev: KeyboardEvent) => this._keyDown(ev, index)}
+    return html`<div class="row" role="listitem" tabindex="-1" data-key=${key}>
+      ${
+        this.rows.length > 1
+          ? html`<div
+              class="handle"
+              role="button"
+              tabindex="0"
+              aria-label=${words.move(name)}
+              title=${words.moveHint}
+              @keydown=${(ev: KeyboardEvent) => this._keyDown(ev, index)}
+              @pointermove=${(ev: PointerEvent) => this._pulled(ev, key)}
+            >
+              <ha-svg-icon .path=${mdiDragHorizontalVariant}></ha-svg-icon>
+            </div>`
+          : nothing
+      }
+      <ha-expansion-panel
+        outlined
+        .header=${name}
+        .secondary=${row.secondary ?? (open ? undefined : row.summary)}
+        @expanded-will-change=${(ev: CustomEvent<{ expanded: boolean }>) => {
+          // Not a panel inside the row
+          if (ev.target === ev.currentTarget) {
+            this._toggled(key, ev.detail.expanded);
+          }
+        }}
       >
-        <ha-svg-icon .path=${mdiDragHorizontalVariant}></ha-svg-icon>
-      </div>
-      <ha-expansion-panel outlined .header=${name} .secondary=${row.secondary}>
         ${
-          row.picture
+          row.picture && !open
             ? html`<div class="small" slot="leading-icon">${row.picture}</div>`
             : nothing
         }
-        <div class="content">
-          ${row.content()}
-          <div class="buttons">
-            <ha-button
-              appearance="plain"
-              .disabled=${index === 0}
-              @click=${() => this._move(index, index - 1)}
-              >${words.moveUp}</ha-button
-            >
-            <ha-button
-              appearance="plain"
-              .disabled=${index === this.rows.length - 1}
-              @click=${() => this._move(index, index + 1)}
-              >${words.moveDown}</ha-button
-            >
-          </div>
-        </div>
+        ${open ? this._renderContent(row, index) : nothing}
       </ha-expansion-panel>
       <ha-icon-button
         .label=${button.label}
@@ -103,6 +128,42 @@ export class VisualCardsRows extends LitElement {
         @click=${button.press}
       ></ha-icon-button>
     </div>`;
+  }
+
+  private _renderContent(row: Row, index: number) {
+    const { length } = this.rows;
+
+    return html`<div class="content">
+      ${row.content()}
+      ${
+        length > 1
+          ? html`<div class="buttons">
+              <ha-button
+                appearance="plain"
+                .disabled=${index === 0}
+                @click=${() => this._move(index, index - 1)}
+                >${words.moveUp}</ha-button
+              >
+              <ha-button
+                appearance="plain"
+                .disabled=${index === length - 1}
+                @click=${() => this._move(index, index + 1)}
+                >${words.moveDown}</ha-button
+              >
+            </div>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  /** A drag begins: closed before the sortable copies the row. */
+  private _pulled(ev: PointerEvent, key: string) {
+    if (ev.buttons && this._open.has(key)) {
+      this._toggled(key, false);
+      this.renderRoot
+        .querySelector(`.row[data-key="${CSS.escape(key)}"] > [expanded]`)
+        ?.removeAttribute("expanded");
+    }
   }
 
   private _dragged = (
@@ -161,6 +222,7 @@ export class VisualCardsRows extends LitElement {
     .row {
       display: flex;
       align-items: flex-start;
+      outline: none;
     }
     .handle {
       display: flex;
@@ -200,10 +262,6 @@ export class VisualCardsRows extends LitElement {
       height: 32px;
       margin-inline-end: 12px;
       color: var(--secondary-text-color);
-    }
-    /* An open row shows the large picture, or the fields behind the small one */
-    [expanded] > .small {
-      display: none;
     }
     .small img {
       max-width: 100%;
