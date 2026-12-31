@@ -167,6 +167,7 @@ export class VisualCardsTitle extends LitElement {
     ha-icon,
     ha-state-icon {
       --mdc-icon-size: 20px;
+      display: inline-flex;
       margin-inline-end: 6px;
       color: var(--secondary-text-color);
       vertical-align: top;
