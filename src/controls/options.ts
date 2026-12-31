@@ -781,7 +781,7 @@ export class VisualCardsOptions extends LitElement {
         )}
       </style>
       <div
-        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this.config.expandable || tile ? "steady" : ""}`}
+        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this.config.expandable || tile || row || look.layout === "chips" ? "steady" : ""}`}
         style=${this._groupStyle}
         tabindex=${row ? -1 : nothing}
         role=${role}
