@@ -132,15 +132,12 @@ export const selectOptions = <Config extends SelectConfig>(
   drawn: {
     parts: PartConfig[];
     slats?: Slats;
-    /** Icon, color and images too, not only the drawn picture. */
-    looks?: boolean;
   },
   change: (config: Config) => void
 ) =>
   html`<section>
     <h3>${words.options}</h3>
     <visual-cards-options-editor
-      .looks=${drawn.looks ?? false}
       .hass=${hass}
       .entity=${config.entity}
       .options=${config.options}

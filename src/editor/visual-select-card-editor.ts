@@ -93,7 +93,7 @@ export class VisualSelectCardEditor extends LitElement {
       ${selectOptions(
         hass,
         config,
-        { parts, slats: config.slats, looks: true },
+        { parts, slats: config.slats },
         this._change
       )}
     `;

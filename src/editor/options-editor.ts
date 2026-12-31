@@ -60,9 +60,6 @@ export class VisualCardsOptionsEditor extends LitElement {
 
   @property() public slats: Slats = "horizontal";
 
-  /** Icon, color and images too, not only the drawn picture. */
-  @property({ type: Boolean }) public looks = false;
-
   private get _available(): string[] | undefined {
     return this.hass.states[this.entity]?.attributes.options;
   }
@@ -82,23 +79,19 @@ export class VisualCardsOptionsEditor extends LitElement {
       return html`<p class="hint">${words.noOptions}</p>`;
     }
 
-    return html`${
-        this.looks
-          ? // Loads the upload field, which comes with these two selectors
-            html`<div hidden>
-              <ha-selector
-                .hass=${this.hass}
-                .selector=${{ image: {} }}
-              ></ha-selector>
-              <ha-selector
-                .hass=${this.hass}
-                .selector=${{
-                  media: { accept: ["image/*"], image_upload: true },
-                }}
-              ></ha-selector>
-            </div>`
-          : nothing
-      }
+    // The hidden part loads the upload field, which comes with these selectors
+    return html`<div hidden>
+        <ha-selector
+          .hass=${this.hass}
+          .selector=${{ image: {} }}
+        ></ha-selector>
+        <ha-selector
+          .hass=${this.hass}
+          .selector=${{
+            media: { accept: ["image/*"], image_upload: true },
+          }}
+        ></ha-selector>
+      </div>
       <visual-cards-rows
         .rows=${rows.map((_, index) => this._row(rows, index))}
         @row-moved=${(ev: CustomEvent<{ from: number; to: number }>) =>
@@ -170,7 +163,7 @@ export class VisualCardsOptionsEditor extends LitElement {
           },
       content: () => html`
         ${form(this.hass, config, [LABEL(own)], change)}
-        ${this.looks ? this._renderLooks(config, change) : nothing}
+        ${this._renderLooks(config, change)}
         ${this.parts.length ? this._renderPicture(config, change) : nothing}
       `,
     };
