@@ -434,6 +434,7 @@ export class BlindsCard extends LitElement {
         (action) =>
           html`<button
             type="button"
+            ?data-always=${action === "stop"}
             aria-label=${`${ACTIONS[action].label} ${name}`}
             @click=${() => this._run(config, action)}
           >
@@ -517,6 +518,7 @@ export class BlindsCard extends LitElement {
           ? html`<button
               type="button"
               class="stop"
+              data-always
               aria-label=${`Stop ${part.name}`}
               @click=${() => this._run(part.config, "stop")}
             >

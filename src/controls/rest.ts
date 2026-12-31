@@ -1,7 +1,8 @@
 /**
  * Just after something opens or closes, other things are under the finger than
  * a moment ago, also on the cards below. No press counts then, anywhere on the
- * page. Scrolling still works.
+ * page. Scrolling still works, and so does what has `data-always`: a stray Stop
+ * only stops a blind, a missed one can't be made up for.
  *
  * @module
  */
@@ -36,6 +37,14 @@ const stop = (ev: Event) => {
 };
 
 const watch = (ev: Event) => {
+  const path = ev.composedPath();
+
+  if (
+    path.some((el) => el instanceof Element && el.hasAttribute("data-always"))
+  ) {
+    return;
+  }
+
   // When it was pressed: on a slow device it's handled long after
   const early = ev.timeStamp - since < REST;
 

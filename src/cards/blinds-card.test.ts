@@ -5,6 +5,7 @@ import "./blinds-card";
 import type { BlindsCard } from "./blinds-card";
 import "./visual-select-card";
 import type { VisualSelectCard } from "./visual-select-card";
+import { REST } from "../controls/rest";
 
 const COVER = "cover.left";
 const SELECT = "input_select.blinds";
@@ -75,6 +76,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // The first press after the time in which none counts ends the watch
+  vi.advanceTimersByTime(40 + REST);
+  window.dispatchEvent(new PointerEvent("pointerdown"));
   card?.remove();
   vi.useRealTimers();
 });
@@ -185,6 +189,46 @@ describe("a part", () => {
     expect(callService).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each([
+  { where: "beside a slider", current_tilt_position: 20 },
+  { where: "between open and close", current_tilt_position: undefined },
+])(
+  "stops just after a pick, when no other press counts: $where",
+  async ({ current_tilt_position }) => {
+    const created = document.createElement("blinds-card");
+    created.setConfig({
+      type: "custom:blinds-card",
+      parts: [{ entity: COVER, name: "Left", kind: "tilt" }],
+      setting: { entity: SELECT, expandable: true, expanded: true },
+    });
+    await show(
+      created,
+      false,
+      document.body,
+      entity(COVER, "opening", {
+        current_tilt_position,
+        supported_features: 240,
+      })
+    );
+    pickTwo(created);
+    await vi.advanceTimersByTimeAsync(80);
+
+    const elsewhere = vi.fn();
+    document.body.addEventListener("click", elsewhere, { once: true });
+    document.body.click();
+    expect(elsewhere).not.toHaveBeenCalled();
+
+    inside(created.renderRoot, '[aria-label="Stop Left"]').click();
+    expect(callService).toHaveBeenCalledTimes(2);
+    expect(callService).toHaveBeenLastCalledWith(
+      "cover",
+      "stop_cover_tilt",
+      {},
+      { entity_id: COVER }
+    );
+  }
+);
 
 describe("a cover with no position", () => {
   it.each([
