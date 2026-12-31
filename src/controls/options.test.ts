@@ -380,9 +380,23 @@ describe("one that can be closed", () => {
         detail: 1,
       });
 
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(1_500);
       button("Two").dispatchEvent(early);
       expect(callService).not.toHaveBeenCalled();
+    });
+
+    it("takes presses again when their clock is behind the page's", async () => {
+      await tap(find(".opener"));
+
+      const behind = new MouseEvent("click", {
+        bubbles: true,
+        composed: true,
+        detail: 1,
+      });
+
+      await vi.advanceTimersByTimeAsync(2_100);
+      button("Two").dispatchEvent(behind);
+      expect(callService).toHaveBeenCalledTimes(1);
     });
 
     it("says what's picked and moves the focus there and back", async () => {

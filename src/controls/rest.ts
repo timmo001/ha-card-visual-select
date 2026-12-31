@@ -13,6 +13,12 @@ export const REST = 400;
 /** For options that just appeared, longer than a slow double press takes. */
 export const OPTIONS_REST = 600;
 
+/**
+ * A press's clock and the page's can drift apart while a device sleeps. Never
+ * longer than this by the page's own.
+ */
+const LONGEST = 2000;
+
 const PRESSES = [
   "pointerdown",
   "pointerup",
@@ -24,7 +30,10 @@ const PRESSES = [
   "keydown",
 ] as const;
 
-let since = -OPTIONS_REST;
+let since = -LONGEST;
+
+/** Until then nobody has seen what changed, which can take a while. */
+let painted = true;
 
 /** The options that just appeared. */
 let appeared: Element | undefined;
@@ -51,7 +60,9 @@ const stop = (ev: Event) => {
 };
 
 /** When it was pressed: on a slow device it's handled long after. */
-const within = (ev: Event, rest: number) => ev.timeStamp - since < rest;
+const within = (ev: Event, rest: number) =>
+  ev.timeStamp - since < rest &&
+  (!painted || performance.now() - since < LONGEST);
 
 const watch = (ev: Event) => {
   const path = ev.composedPath();
@@ -104,12 +115,13 @@ export const restPresses = (options?: Element) => {
   const from = performance.now();
   since = from;
   appeared = options;
+  painted = false;
 
-  // Nobody has seen anything until it's painted, which can take a while
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       if (since === from) {
         since = performance.now();
+        painted = true;
       }
     })
   );
