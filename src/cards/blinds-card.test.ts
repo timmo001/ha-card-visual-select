@@ -230,6 +230,114 @@ it.each([
   }
 );
 
+describe.each([
+  { fitted: "as usual", invert: undefined, at: 30, sent: 80, open: "open" },
+  {
+    fitted: "the other way round",
+    invert: true,
+    at: 70,
+    sent: 20,
+    open: "close",
+  },
+])("a motor fitted $fitted, that says 30", ({ invert, at, sent, open }) => {
+  const showOne = async (
+    kind: "tilt" | "slide",
+    attributes: HassEntity["attributes"],
+    state = "open"
+  ) => {
+    const created = document.createElement("blinds-card");
+    created.setConfig({
+      type: "custom:blinds-card",
+      slats: kind === "slide" ? "vertical" : "horizontal",
+      parts: [{ entity: COVER, name: "Left", kind, invert }],
+    });
+    await show(created, false, document.body, entity(COVER, state, attributes));
+
+    return created.renderRoot;
+  };
+
+  it.each([
+    {
+      kind: "tilt" as const,
+      where: { current_tilt_position: 30, supported_features: 240 },
+      expected: ["set_cover_tilt_position", { tilt_position: sent }],
+    },
+    {
+      kind: "slide" as const,
+      where: { current_position: 30, supported_features: 15 },
+      expected: ["set_cover_position", { position: sent }],
+    },
+  ])(
+    "is drawn, named and sent where the blind is: $kind",
+    async ({ kind, where, expected }) => {
+      const root = await showOne(kind, where);
+      const slider = inside(root, "visual-cards-slider");
+
+      expect(inside(root, "visual-cards-window")).toMatchObject({ [kind]: at });
+      expect(slider).toMatchObject({ value: at });
+      expect(inside(root, ".stop").textContent).toContain(`${at}%`);
+
+      // Where it is already, and then where it's dragged to
+      for (const value of [at, 80]) {
+        slider.dispatchEvent(
+          new CustomEvent("value-changed", { detail: { value } })
+        );
+      }
+
+      expect(callService.mock.calls).toEqual([
+        ["cover", ...expected, { entity_id: COVER }],
+      ]);
+      await card?.updateComplete;
+      expect(inside(root, ".stop").textContent).toContain("80%");
+    }
+  );
+
+  it("opens, stops and closes the blind, and says which it is", async () => {
+    const root = await showOne("slide", { supported_features: 11 });
+
+    for (const action of ["Open", "Stop", "Close"]) {
+      inside(root, `[aria-label="${action} Left"]`).click();
+    }
+
+    expect(callService.mock.calls).toEqual(
+      [open, "stop", open === "open" ? "close" : "open"].map((action) => [
+        "cover",
+        `${action}_cover`,
+        {},
+        { entity_id: COVER },
+      ])
+    );
+    expect(inside(root, ".value").textContent).toBe(invert ? "closed" : "open");
+  });
+
+  it("only offers what the motor can do", async () => {
+    const root = await showOne("slide", { supported_features: 1 });
+
+    expect(
+      [...root.querySelectorAll(".actions button")].map((button) =>
+        button.getAttribute("aria-label")
+      )
+    ).toEqual([invert ? "Close Left" : "Open Left"]);
+  });
+});
+
+it("says how far up the cover is, not its slats, where it does both", async () => {
+  const created = document.createElement("blinds-card");
+  created.setConfig({
+    type: "custom:blinds-card",
+    layout: "compact",
+    parts: [{ entity: COVER, kind: "tilt", invert: true }],
+  });
+  await show(
+    created,
+    false,
+    document.body,
+    entity(COVER, "open", { supported_features: 255 })
+  );
+
+  expect(inside(created.renderRoot, ".value").textContent).toBe("open");
+});
+
 describe("a cover with no position", () => {
   it.each([
     { features: 240, expected: ["Open", "Stop", "Close"], tilt: "_tilt" },
