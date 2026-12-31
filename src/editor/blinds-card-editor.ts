@@ -9,7 +9,7 @@ import type { BlindsCardConfig } from "../cards/blinds-card";
 import type { OptionConfig, SelectConfig } from "../controls/options";
 import { configChanged, type HomeAssistant } from "../ha/types";
 import type { PartConfig } from "../parts";
-import { withValue } from "./config";
+import { withFirstSlide, withOptions, withValue } from "./config";
 import { form, type Field } from "./form";
 import "./options-editor";
 import "./parts-editor";
@@ -78,7 +78,10 @@ export class BlindsCardEditor extends LitElement {
           .hass=${hass}
           .parts=${parts}
           @parts-changed=${(ev: CustomEvent<{ parts: PartConfig[] }>) =>
-            this._change({ ...config, parts: ev.detail.parts })}
+            this._change({
+              ...withFirstSlide(config, parts, ev.detail.parts),
+              parts: ev.detail.parts,
+            })}
         ></visual-cards-parts-editor>
       </section>
       <section>
@@ -112,7 +115,7 @@ export class BlindsCardEditor extends LitElement {
                 .slats=${slats}
                 @options-changed=${(
                   ev: CustomEvent<{ options: OptionConfig[] }>
-                ) => changeSetting({ ...setting, options: ev.detail.options })}
+                ) => changeSetting(withOptions(setting, ev.detail.options))}
               ></visual-cards-options-editor>
             </section>`
           : nothing

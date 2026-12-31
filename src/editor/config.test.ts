@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { BlindsCardConfig } from "../cards/blinds-card";
 import type { OptionConfig } from "../controls/options";
 import {
+  moved,
   optionRows,
+  savedOptions,
+  withFirstSlide,
   withForm,
-  withOption,
-  withOptionMoved,
   withPosition,
 } from "./config";
 
@@ -28,10 +29,12 @@ describe("the options of a config", () => {
       ["Open", false],
       ["Halfway", false],
     ]);
-    expect(withOption(rows, 1, { ...known, label: "Shut" })).toEqual([
-      { option: "Gone", hidden: true },
-      { option: "Closed", tooltip: "Kept", label: "Shut" },
-    ]);
+    expect(
+      savedOptions(
+        rows.map(({ config }) => config),
+        AVAILABLE
+      )
+    ).toEqual(configured);
   });
 
   it("aren't called gone while the entity says nothing", () => {
@@ -41,17 +44,27 @@ describe("the options of a config", () => {
   });
 
   it("stay in their places when a later one is changed or moved", () => {
-    const rows = optionRows(undefined, AVAILABLE);
+    const all = AVAILABLE.map((option) => ({ option }));
+    const [open, halfway, closed] = all;
 
-    expect(withOption(rows, 1, { option: "Halfway", label: "Half" })).toEqual([
-      { option: "Open" },
-      { option: "Halfway", label: "Half" },
+    expect(
+      savedOptions([open, { ...halfway, label: "Half" }, closed], AVAILABLE)
+    ).toEqual([open, { ...halfway, label: "Half" }]);
+    expect(savedOptions(moved(all, 0, 2), AVAILABLE)).toEqual([
+      halfway,
+      closed,
     ]);
-    expect(withOptionMoved(rows, 0, 2)).toEqual([
-      { option: "Halfway" },
-      { option: "Closed" },
-      { option: "Open" },
-    ]);
+    expect(savedOptions(moved(all, 2, 0), AVAILABLE)).toEqual([closed]);
+  });
+
+  it("go back to what they were when a change is taken back", () => {
+    const all = AVAILABLE.map((option) => ({ option }));
+
+    expect(savedOptions(all, AVAILABLE)).toEqual([]);
+  });
+
+  it("aren't dropped while the entity says nothing", () => {
+    expect(savedOptions([{ option: "Open" }])).toEqual([{ option: "Open" }]);
   });
 });
 
@@ -97,5 +110,19 @@ it("draws the other covers where they were shown, once there's a picture", () =>
   expect(withPosition({ "cover.old": 5 }, parts, "cover.curtain", 80)).toEqual({
     "cover.old": 5,
     "cover.curtain": 80,
+  });
+});
+
+it("turns the slats upright for the first cover that slides, once", () => {
+  const curtain = { entity: "cover.curtain", kind: "slide" as const };
+  const tilt = { entity: "cover.tilt", kind: "tilt" as const };
+
+  expect(withFirstSlide({}, [tilt], [tilt, curtain])).toEqual({
+    slats: "vertical",
+  });
+  expect(withFirstSlide({}, [], [tilt])).toEqual({});
+  expect(withFirstSlide({}, [curtain], [curtain, curtain])).toEqual({});
+  expect(withFirstSlide({ slats: "horizontal" }, [], [curtain])).toEqual({
+    slats: "horizontal",
   });
 });

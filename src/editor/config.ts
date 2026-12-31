@@ -14,6 +14,7 @@ import {
   turnsSlats,
   type PartConfig,
   type PartKind,
+  type Slats,
 } from "../parts";
 
 /** The same object when nothing changes. An empty value removes the key. */
@@ -94,29 +95,57 @@ export const optionRows = (
 
 /**
  * The options to save. The card puts those the config doesn't name last, so
- * everything before a changed one has to be named to keep its place.
+ * the last ones are left out when they'd say nothing but the same place.
  */
-const saved = (rows: OptionRow[], changed: number): OptionConfig[] => {
-  const last = Math.max(
-    changed,
-    rows.map(({ listed }) => listed).lastIndexOf(true)
-  );
+export const savedOptions = (
+  options: OptionConfig[],
+  available?: string[]
+): OptionConfig[] => {
+  const order = (configured: OptionConfig[]) =>
+    JSON.stringify(
+      optionRows(configured, available).map(({ config }) => config.option)
+    );
 
-  return rows.slice(0, last + 1).map(({ config }) => config);
+  const all = order(options);
+  let count = options.length;
+
+  while (
+    count > 0 &&
+    Object.keys(options[count - 1]).length === 1 &&
+    order(options.slice(0, count - 1)) === all
+  ) {
+    count -= 1;
+  }
+
+  return options.slice(0, count);
 };
 
-export const withOption = (
-  rows: OptionRow[],
-  index: number,
-  config: OptionConfig
-) =>
-  saved(
-    rows.map((row, at) => (at === index ? { ...row, config } : row)),
-    index
+export const withOptions = <Config extends { options?: OptionConfig[] }>(
+  config: Config,
+  options: OptionConfig[]
+): Config =>
+  withValue<Config, "options">(
+    config,
+    "options",
+    options.length ? options : undefined
   );
 
-export const withOptionMoved = (rows: OptionRow[], from: number, to: number) =>
-  saved(moved(rows, from, to), Math.max(from, to));
+/** Slats that slide hang from a rail: the first such cover turns them upright. */
+export const withFirstSlide = <Config extends { slats?: Slats }>(
+  config: Config,
+  before: PartConfig[],
+  after: PartConfig[]
+): Config => {
+  const slides = (parts: PartConfig[]) =>
+    parts.some(({ kind }) => kind === "slide");
+
+  return !config.slats &&
+    after.length > before.length &&
+    slides(after) &&
+    !slides(before)
+    ? { ...config, slats: "vertical" }
+    : config;
+};
 
 /** Where a part without a position is drawn: level, or closed across. */
 export const restPosition = (part: PartConfig) =>

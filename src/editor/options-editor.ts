@@ -12,11 +12,11 @@ import { settingPicture } from "../drawing/picture";
 import type { HomeAssistant } from "../ha/types";
 import type { PartConfig, Slats } from "../parts";
 import {
+  moved,
   optionRows,
   positionsNow,
   restPosition,
-  withOption,
-  withOptionMoved,
+  savedOptions,
   withPosition,
   withValue,
   type OptionRow,
@@ -62,7 +62,12 @@ export class VisualCardsOptionsEditor extends LitElement {
   /** Icon, color and images too, not only the drawn picture. */
   @property({ type: Boolean }) public looks = false;
 
-  private _change(options: OptionConfig[]) {
+  private get _available(): string[] | undefined {
+    return this.hass.states[this.entity]?.attributes.options;
+  }
+
+  private _change(changed: OptionConfig[]) {
+    const options = savedOptions(changed, this._available);
     this.options = options;
     this.dispatchEvent(
       new CustomEvent("options-changed", { detail: { options } })
@@ -70,10 +75,7 @@ export class VisualCardsOptionsEditor extends LitElement {
   }
 
   protected override render() {
-    const available: string[] | undefined =
-      this.hass.states[this.entity]?.attributes.options;
-
-    const rows = optionRows(this.options, available);
+    const rows = optionRows(this.options, this._available);
 
     if (!rows.length) {
       return html`<p class="hint">${words.noOptions}</p>`;
@@ -99,7 +101,11 @@ export class VisualCardsOptionsEditor extends LitElement {
       <visual-cards-rows
         .rows=${rows.map((_, index) => this._row(rows, index))}
         @row-moved=${(ev: CustomEvent<{ from: number; to: number }>) =>
-          this._change(withOptionMoved(rows, ev.detail.from, ev.detail.to))}
+          this._change(
+            moved(rows, ev.detail.from, ev.detail.to).map(
+              ({ config }) => config
+            )
+          )}
       ></visual-cards-rows>
       ${
         rows.filter(({ gone }) => gone).length > 1
@@ -130,7 +136,9 @@ export class VisualCardsOptionsEditor extends LitElement {
 
     const change = (changed: OptionConfig) => {
       if (changed !== config) {
-        this._change(withOption(rows, index, changed));
+        this._change(
+          rows.map((row, at) => (at === index ? changed : row.config))
+        );
       }
     };
 

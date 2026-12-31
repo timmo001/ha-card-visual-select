@@ -9,7 +9,7 @@ import type { VisualSelectCardConfig } from "../cards/visual-select-card";
 import { picturedParts, type OptionConfig } from "../controls/options";
 import { configChanged, type HomeAssistant } from "../ha/types";
 import type { PartConfig } from "../parts";
-import { withValue } from "./config";
+import { withFirstSlide, withOptions, withValue } from "./config";
 import { form, type Field } from "./form";
 import "./options-editor";
 import "./parts-editor";
@@ -89,7 +89,7 @@ export class VisualSelectCardEditor extends LitElement {
             // Left out, the covers come from the pictures again
             this._change(
               withValue(
-                config,
+                withFirstSlide(config, parts, changed),
                 "parts",
                 changed.length || pictured.length ? changed : undefined
               )
@@ -118,7 +118,7 @@ export class VisualSelectCardEditor extends LitElement {
           .parts=${parts}
           .slats=${config.slats ?? "horizontal"}
           @options-changed=${(ev: CustomEvent<{ options: OptionConfig[] }>) =>
-            this._change({ ...config, options: ev.detail.options })}
+            this._change(withOptions(config, ev.detail.options))}
         ></visual-cards-options-editor>
       </section>
     `;
