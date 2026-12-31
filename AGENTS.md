@@ -7,10 +7,11 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 - `src/visual-cards.ts`: the entry point
 - `src/cards/`: the two cards
 - `src/controls/options.ts`: the radio group both cards use
+- `src/controls/swipe.ts`: the row of options that scrolls sideways
 - `src/controls/slider.ts`: the slider behind every control, with the rules for touch
 - `src/controls/settle.ts`: what was asked for, until Home Assistant catches up
 - `src/drawing/`: `geometry.ts` places the slats, `picture.ts` draws small pictures and `window.ts` the large one
-- `src/editor/`: the cards' editors. `config.ts` changes a config and `words.ts` holds every word they show
+- `src/editor/`: the cards' editors. `select-editor.ts` holds a select's own fields, for every card that shows one, `config.ts` changes a config and `words.ts` holds every word they show
 - `src/parts.ts`: how a cover is read and moved
 - `src/ha/types.ts`: the parts of the frontend's `hass` the cards use
 

@@ -148,3 +148,24 @@ it("only reads where the blinds are, and changes only that picture", async () =>
     ],
   ]);
 });
+
+it("changes only the setting's look, and gives the config back", async () => {
+  const pick = (label: string) => {
+    const box = [...editor.renderRoot.querySelectorAll("label")].find(
+      ({ textContent }) => textContent.trim() === label
+    );
+
+    box?.querySelector("input")?.dispatchEvent(new Event("change"));
+
+    return editor.updateComplete;
+  };
+
+  await pick("Row");
+  await pick("Grid");
+
+  expect(callService).not.toHaveBeenCalled();
+  expect(saved.mock.calls).toEqual([
+    [{ ...written, setting: { ...written.setting, layout: "row" } }],
+    [written],
+  ]);
+});

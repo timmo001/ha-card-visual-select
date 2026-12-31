@@ -60,7 +60,9 @@ export class VisualSelectCardEditor extends LitElement {
       hass.states[config.entity]?.attributes.friendly_name ?? config.entity;
 
     return html`
-      ${selectFields(hass, config, [listField, TITLE(own)], this._change)}
+      <section>
+        ${selectFields(hass, config, [listField, TITLE(own)], this._change)}
+      </section>
       <section>
         <h3>${words.pictureCovers}</h3>
         <p>${words.pictureCoversHint}</p>

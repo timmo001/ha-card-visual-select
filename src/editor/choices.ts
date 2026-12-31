@@ -4,9 +4,10 @@
  * @module
  */
 import { html } from "lit";
+import { live } from "lit/directives/live.js";
 import type { HomeAssistant } from "../ha/types";
 import type { Slats } from "../parts";
-import { form, type Field } from "./form";
+import { form, type Field, type Shown } from "./form";
 import { words } from "./words";
 
 /** A gray that reads on a light and on a dark dialog: an image has no theme. */
@@ -66,8 +67,37 @@ export const choice = <Config extends object>(
   config: Config,
   field: Field<Config>,
   change: (config: Config) => void,
-  shown: Partial<Config>
+  shown: Shown<Config>
 ) =>
   html`<div role="group" aria-label=${field.label}>
     ${form(hass, config, [field], change, shown)}
+  </div>`;
+
+/**
+ * A choice between a few words, side by side. Home Assistant's boxes have a
+ * radio button in them, which leaves no room for the word on a phone.
+ */
+export const wordChoice = <Value extends string>(
+  name: string,
+  labels: Record<Value, string>,
+  values: readonly Value[],
+  picked: Value,
+  change: (value: Value) => void
+) =>
+  html`<div class="words" role="radiogroup" aria-label=${name}>
+    ${values.map(
+      (value) =>
+        html`<label>
+          <input
+            type="radio"
+            name=${name}
+            .checked=${live(value === picked)}
+            @change=${(ev: Event) => {
+              ev.stopPropagation();
+              change(value);
+            }}
+          />
+          <span>${labels[value]}</span>
+        </label>`
+    )}
   </div>`;

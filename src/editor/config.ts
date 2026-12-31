@@ -7,7 +7,7 @@
 import type { HassEntity } from "home-assistant-js-websocket";
 import type { BlindsCardConfig } from "../cards/blinds-card";
 import type { VisualSelectCardConfig } from "../cards/visual-select-card";
-import type { OptionConfig } from "../controls/options";
+import type { OptionConfig, SelectConfig } from "../controls/options";
 import type { HomeAssistant } from "../ha/types";
 import {
   partPosition,
@@ -54,6 +54,47 @@ export const withForm = <Config extends object>(
   for (const key of fields) {
     if (JSON.stringify(shown[key]) !== JSON.stringify(changed[key])) {
       result = withValue<Config, keyof Config>(result, key, changed[key]);
+    }
+  }
+
+  return result;
+};
+
+/** What a select looks like when the config doesn't say. */
+export const LOOK = {
+  layout: "grid",
+  show_label: true,
+  show_picture: true,
+  picture_size: "medium",
+} as const satisfies Partial<SelectConfig>;
+
+/**
+ * A changed look to save. What's put back to the default leaves the config, and
+ * of the names and the pictures one is always shown: turning off the second
+ * turns the first back on.
+ */
+export const withLook = <Config extends SelectConfig>(
+  before: Config,
+  after: Config
+): Config => {
+  let result = after;
+
+  for (const key of [
+    "layout",
+    "show_label",
+    "show_picture",
+    "picture_size",
+  ] as const) {
+    if (after[key] !== before[key] && after[key] === LOOK[key]) {
+      result = withValue(result, key, undefined);
+    }
+  }
+
+  if (result.show_label === false && result.show_picture === false) {
+    if (before.show_picture !== false) {
+      result = withValue(result, "show_label", undefined);
+    } else if (before.show_label !== false) {
+      result = withValue(result, "show_picture", undefined);
     }
   }
 

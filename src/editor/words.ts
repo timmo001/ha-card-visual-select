@@ -31,6 +31,12 @@ export const words = {
   removeSetting: "Remove the setting and its pictures",
   selectedTap: "When the picked option is tapped again",
 
+  ways: { grid: "Grid", row: "Row", list: "List", chips: "Chips" },
+  showLabels: "Show the names",
+  showPictures: "Show the pictures",
+  pictureSize: "Size of the pictures",
+  pictureSizes: { small: "Small", medium: "Medium", large: "Large" },
+
   selectName: "Title",
   columns: "Options in a row",
   columnsDefault: "As many as fit",

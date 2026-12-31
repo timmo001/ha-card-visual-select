@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { BlindsCardConfig } from "../cards/blinds-card";
-import type { OptionConfig } from "../controls/options";
+import type { OptionConfig, SelectConfig } from "../controls/options";
 import {
   moved,
   optionRows,
   savedOptions,
   withFirstSlide,
   withForm,
+  withLook,
   withPosition,
 } from "./config";
 
@@ -124,5 +125,50 @@ it("turns the slats upright for the first cover that slides, once", () => {
   expect(withFirstSlide({}, [curtain], [curtain, curtain])).toEqual({});
   expect(withFirstSlide({ slats: "horizontal" }, [], [curtain])).toEqual({
     slats: "horizontal",
+  });
+});
+
+describe("the look of a select", () => {
+  const written: SelectConfig & { note: string } = {
+    entity: "select.scene",
+    note: "Kept",
+    color: "red",
+  };
+
+  it("saves what differs from the default, and gives the config back", () => {
+    const row = withLook(written, { ...written, layout: "row" });
+
+    expect(row).toEqual({ ...written, layout: "row" });
+    expect(JSON.stringify(withLook(row, { ...row, layout: "grid" }))).toBe(
+      JSON.stringify(written)
+    );
+  });
+
+  it("keeps a default written by hand when something else changes", () => {
+    const before = { ...written, layout: "grid" as const, show_label: true };
+
+    expect(withLook(before, { ...before, picture_size: "large" })).toEqual({
+      ...before,
+      picture_size: "large",
+    });
+  });
+
+  it("turns the names back on with the pictures off, and the other way", () => {
+    const pictures = { ...written, show_label: false };
+    const names = { ...written, show_picture: false };
+
+    expect(withLook(pictures, { ...pictures, show_picture: false })).toEqual(
+      names
+    );
+    expect(withLook(names, { ...names, show_label: false })).toEqual(pictures);
+  });
+
+  it("leaves both off as written by hand", () => {
+    const before = { ...written, show_label: false, show_picture: false };
+
+    expect(withLook(before, { ...before, color: "blue" })).toEqual({
+      ...before,
+      color: "blue",
+    });
   });
 });

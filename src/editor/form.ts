@@ -4,6 +4,7 @@
  * @module
  */
 import { html } from "lit";
+import type { SelectConfig } from "../controls/options";
 import type { HomeAssistant } from "../ha/types";
 import { withForm } from "./config";
 
@@ -22,6 +23,13 @@ type Selector =
         options: { value: string; label: string; image?: string }[];
       };
     }
+  | {
+      select: {
+        mode: "dropdown";
+        options: { value: string; label: string }[];
+      };
+    }
+  | { boolean: object }
   | { number: { mode: "box"; min: number; max: number } }
   | { ui_action: { default_action: "none" } }
   | { text: object }
@@ -37,6 +45,9 @@ export interface Field<Config> {
   selector: Selector;
 }
 
+/** A select's defaults are the same in every config that has one. */
+export type Shown<Config> = Partial<Config> | Partial<SelectConfig>;
+
 /**
  * A form for some fields of a config. `shown` holds the defaults of fields the
  * config doesn't have, which are only saved when they're picked.
@@ -46,9 +57,10 @@ export const form = <Config extends object>(
   config: Config,
   fields: Field<Config>[],
   change: (config: Config) => void,
-  shown: Partial<Config> = {}
+  shown: Shown<Config> = {}
 ) => {
-  const data: Partial<Config> = { ...shown };
+  const data: Partial<Config> = {};
+  Object.assign(data, shown);
 
   for (const { name } of fields) {
     if (config[name] !== undefined) {

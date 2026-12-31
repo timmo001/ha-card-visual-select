@@ -28,4 +28,56 @@ export const editorStyles = css`
   ha-button {
     align-self: flex-start;
   }
+  .words {
+    display: flex;
+    gap: 8px;
+  }
+  .words label {
+    position: relative;
+    flex: 1;
+  }
+  .words input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .words span {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 36px;
+    padding: 4px;
+    border: 1px solid var(--divider-color);
+    border-radius: var(--ha-border-radius-md, 8px);
+    text-align: center;
+  }
+  .words :checked + span {
+    border-color: var(--primary-color);
+    box-shadow: inset 0 0 0 1px var(--primary-color);
+    background: color-mix(in srgb, var(--primary-color) 16%, transparent);
+    font-weight: var(--ha-font-weight-medium, 500);
+  }
+  .words :focus-visible + span {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  @media (any-pointer: coarse) {
+    .words span {
+      min-height: 44px;
+    }
+  }
+  @media (forced-colors: active) {
+    .words :checked + span {
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
+  }
 `;
