@@ -9,6 +9,7 @@ import type { BlindsCardConfig } from "../cards/blinds-card";
 import type { VisualSelectCardConfig } from "../cards/visual-select-card";
 import {
   defaultLayout,
+  expandMode,
   type OptionConfig,
   type SelectConfig,
 } from "../controls/options";
@@ -81,7 +82,8 @@ export const lookDefaults = (config: SelectConfig, tile = false) =>
 /**
  * A changed look to save. What's put back to the default leaves the config, and
  * of the names and the pictures one is always shown: turning off the second
- * turns the first back on.
+ * turns the first back on. What no longer does anything, and has no field, goes
+ * too.
  */
 export const withLook = <Config extends SelectConfig>(
   before: Config,
@@ -105,6 +107,21 @@ export const withLook = <Config extends SelectConfig>(
     if (after[key] !== before[key] && after[key] === defaults[key]) {
       result = withValue(result, key, undefined);
     }
+  }
+
+  const drop = (...keys: (keyof SelectConfig)[]) => {
+    for (const key of keys) {
+      result = withValue<Config, keyof Config>(result, key, undefined);
+    }
+  };
+
+  if (before.expandable && !after.expandable) {
+    drop("expand_mode", "close_on_select", "expanded", "collapsed_count");
+  } else if (
+    after.expand_mode !== before.expand_mode &&
+    expandMode(after, tile) === "dialog"
+  ) {
+    drop("expanded");
   }
 
   if (result.show_label === false && result.show_picture === false) {

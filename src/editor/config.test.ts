@@ -196,6 +196,28 @@ it("saves how a select opens, and gives the config back", () => {
   expect(JSON.stringify(config)).toBe(JSON.stringify(written));
 });
 
+it("drops what no longer does anything", () => {
+  const written: SelectConfig = {
+    entity: "select.scene",
+    expandable: true,
+    expand_mode: "inline",
+    close_on_select: false,
+    expanded: true,
+    collapsed_count: 3,
+  };
+
+  expect(withLook(written, { ...written, expand_mode: "dialog" })).toEqual({
+    entity: "select.scene",
+    expandable: true,
+    expand_mode: "dialog",
+    close_on_select: false,
+    collapsed_count: 3,
+  });
+  expect(withLook(written, { ...written, expandable: false })).toEqual({
+    entity: "select.scene",
+  });
+});
+
 it("has other defaults in a tile", () => {
   const written: SelectConfig = { entity: "select.scene" };
 
