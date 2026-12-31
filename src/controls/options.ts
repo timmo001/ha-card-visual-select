@@ -339,7 +339,7 @@ export class VisualCardsOptions extends LitElement {
       this._pending.stateChanged(this._stateObj.state);
     }
 
-    if (this._byPerson && !this._stateObj) {
+    if (this._byPerson && !this._canOpen) {
       // Back again, it would open by itself
       this._open = false;
     }
@@ -456,7 +456,7 @@ export class VisualCardsOptions extends LitElement {
   }
 
   private _turn(open: boolean, ev?: Event) {
-    if (this.preview || open === this._open) {
+    if (this.preview || open === this._open || !this._canOpen) {
       return;
     }
 
@@ -519,17 +519,28 @@ export class VisualCardsOptions extends LitElement {
   private _scrolled = (ev: Event & { currentTarget: HTMLElement }) =>
     fadeRow(ev.currentTarget);
 
-  protected override render() {
+  private get _options() {
     const stateObj = this._stateObj;
     const available: string[] = stateObj?.attributes.options ?? [];
     const configured = this.config.options;
 
-    const options = isAvailable(stateObj)
+    return isAvailable(stateObj)
       ? orderedOptions(configured, available)
       : orderedOptions(
           configured,
           available.length ? available : configured?.map(({ option }) => option)
         );
+  }
+
+  private get _canOpen() {
+    return Boolean(
+      this._stateObj && canOpen(this.config, this._options.length)
+    );
+  }
+
+  protected override render() {
+    const stateObj = this._stateObj;
+    const options = this._options;
 
     const title = this.titled ? html`<slot name="title"></slot>` : nothing;
 
@@ -869,7 +880,7 @@ export class VisualCardsOptions extends LitElement {
   private _leave = (ev: KeyboardEvent) => {
     this._once(ev);
 
-    if (ev.key === "Escape" && this._open && !this._over) {
+    if (ev.key === "Escape" && this._open && this._canOpen && !this._over) {
       ev.preventDefault();
       ev.stopPropagation();
       this._close(ev);
