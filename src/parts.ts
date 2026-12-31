@@ -11,10 +11,17 @@ export type PartKind = "tilt" | "slide";
 
 export type Slats = "horizontal" | "vertical";
 
+export type StackSide = "left" | "right";
+
 export interface PartConfig {
   entity: string;
   name?: string;
   kind: PartKind;
+  /**
+   * For a motor fitted the other way round. Only this module knows: everything
+   * else, the pictures too, counts in where the blind is, not the motor.
+   */
+  invert?: boolean;
 }
 
 export type CoverAction = "open" | "stop" | "close";
@@ -23,6 +30,23 @@ export type CoverAction = "open" | "stop" | "close";
 const PLAIN = { open: 1, close: 2, set: 4, stop: 8 };
 const TILT = { open: 16, close: 32, stop: 64, set: 128 };
 const ANY_TILT = 240;
+const ANY_MOVE = 7;
+
+const OTHER_WAY = { open: "close", stop: "stop", close: "open" } as const;
+
+const OTHER_STATE = new Map([
+  ["open", "closed"],
+  ["closed", "open"],
+  ["opening", "closing"],
+  ["closing", "opening"],
+]);
+
+/** The same both ways: from the motor to the blind, and back. */
+const turned = ({ invert }: PartConfig, position: number) =>
+  invert === true ? 100 - position : position;
+
+const motorAction = ({ invert }: PartConfig, action: CoverAction) =>
+  invert === true ? OTHER_WAY[action] : action;
 
 const supports = (stateObj: HassEntity, bits: number) =>
   ((stateObj.attributes.supported_features ?? 0) & bits) !== 0;
@@ -57,9 +81,19 @@ export const partPosition = (
     : stateObj.attributes.current_position;
 
   return value !== undefined && value !== null && Number.isFinite(value)
-    ? Math.round(value)
+    ? turned(part, Math.round(value))
     : undefined;
 };
+
+/**
+ * The state as the blind has it. Where a cover also goes up and down, that's
+ * what its state is about, not the slats.
+ */
+export const partState = (part: PartConfig, stateObj: HassEntity): string =>
+  part.invert === true &&
+  !(usesTilt(part, stateObj) && supports(stateObj, ANY_MOVE))
+    ? (OTHER_STATE.get(stateObj.state) ?? stateObj.state)
+    : stateObj.state;
 
 export const setPartPosition = (
   hass: HomeAssistant,
@@ -68,20 +102,16 @@ export const setPartPosition = (
 ) => {
   const stateObj = hass.states[part.entity];
   const target = { entity_id: part.entity };
+  const position = turned(part, value);
 
   return stateObj && usesTilt(part, stateObj)
     ? hass.callService(
         "cover",
         "set_cover_tilt_position",
-        { tilt_position: value },
+        { tilt_position: position },
         target
       )
-    : hass.callService(
-        "cover",
-        "set_cover_position",
-        { position: value },
-        target
-      );
+    : hass.callService("cover", "set_cover_position", { position }, target);
 };
 
 /**
@@ -106,7 +136,7 @@ export const partActions = (
   }
 
   return (["open", "stop", "close"] as const).filter((action) =>
-    supports(stateObj, bits[action])
+    supports(stateObj, bits[motorAction(part, action)])
   );
 };
 
@@ -124,7 +154,7 @@ export const runPart = (
 
   return hass.callService(
     "cover",
-    `${action}_cover${tilt}`,
+    `${motorAction(part, action)}_cover${tilt}`,
     {},
     { entity_id: part.entity }
   );
