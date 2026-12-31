@@ -8,6 +8,8 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 - `src/cards/`: the two cards
 - `src/features/`: the tile feature
 - `src/controls/options.ts`: the radio group the cards and the feature use, with its opening and closing
+- `src/controls/order.ts`: the order of the options, and Home Assistant's history behind it. Which options show, and where, is only worked out when they're drawn or opened: they never move while they're on screen
+- `src/controls/conditions.ts`: checks an option's `visibility`, as the frontend's own `validate-condition.ts` does
 - `src/controls/rest.ts`: the time after opening or closing in which no press counts, but for what has `data-always`: every Stop button needs it
 - `src/controls/back.ts`: the browser's back button, for what's open over the page
 - `src/controls/swipe.ts`: the row of options that scrolls sideways
