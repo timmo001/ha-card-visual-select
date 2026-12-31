@@ -82,15 +82,25 @@ const GAP = 8;
 export const isSelect = (entity: string | undefined) =>
   /^(input_)?select\./.test(entity ?? "");
 
-/** Throws what the dashboard shows in place of the card. */
+/** Throws what the dashboard shows in place of the card, as below. */
+export const checkOptions = (config: Partial<SelectConfig> | undefined) => {
+  const options = config?.options ?? [];
+
+  if (!Array.isArray(options)) {
+    throw new Error("Set options to a list");
+  }
+
+  if (options.some((option) => !option?.option)) {
+    throw new Error("Every item of options needs an option");
+  }
+};
+
 export const checkSelect = (config: Partial<SelectConfig> | undefined) => {
   if (!isSelect(config?.entity)) {
     throw new Error("Set entity to a select or input_select");
   }
 
-  if (config?.options?.some((option) => !option?.option)) {
-    throw new Error("Every item of options needs an option");
-  }
+  checkOptions(config);
 };
 
 /** The options named in the config first, then the rest of the entity's. */

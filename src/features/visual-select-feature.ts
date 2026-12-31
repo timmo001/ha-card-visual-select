@@ -7,6 +7,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  checkOptions,
   checkSelect,
   isSelect,
   picturedParts,
@@ -49,6 +50,8 @@ export class VisualSelectFeature extends LitElement {
   public setConfig(config: VisualSelectFeatureConfig): void {
     if (config.entity) {
       checkSelect({ ...config, entity: config.entity });
+    } else {
+      checkOptions(config);
     }
 
     this._config = config;
