@@ -12,6 +12,17 @@ entities:
         - Shade
         - Privacy
         - Closed
+  - entity_id: input_select.scene
+    state: Film
+    attributes:
+      friendly_name: Scene
+      options:
+        - Morning
+        - Reading
+        - Film
+        - Dinner
+        - Night
+        - Away
   - entity_id: cover.left
     state: open
     attributes:
@@ -77,3 +88,40 @@ cards:
           picture:
             cover.left: 0
             cover.right: 0
+  # Closed to the picked option, and opened in place by a tap
+  - type: custom:visual-select-card
+    entity: input_select.scene
+    name: Scene
+    expandable: true
+    options:
+      - option: Morning
+        icon: mdi:weather-sunset
+      - option: Reading
+        icon: mdi:book-open-variant
+      - option: Film
+        icon: mdi:movie-open
+        color: deep-purple
+      - option: Dinner
+        icon: mdi:silverware-fork-knife
+      - option: Night
+        icon: mdi:weather-night
+      - option: Away
+        icon: mdi:home-export-outline
+  - type: custom:visual-select-card
+    entity: input_select.scene
+    name: Scene as chips
+    layout: chips
+    options:
+      - option: Morning
+        icon: mdi:weather-sunset
+      - option: Reading
+        icon: mdi:book-open-variant
+      - option: Film
+        icon: mdi:movie-open
+        color: deep-purple
+      - option: Dinner
+        icon: mdi:silverware-fork-knife
+      - option: Night
+        icon: mdi:weather-night
+      - option: Away
+        icon: mdi:home-export-outline
