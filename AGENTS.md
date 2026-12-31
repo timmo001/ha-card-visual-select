@@ -5,18 +5,20 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 ## Layout
 
 - `src/visual-cards.ts`: the entry point
-- `src/cards/`: the two cards
+- `src/cards/`: the two cards. `title.ts` is the title with its icon and actions, and the look without a background
 - `src/features/`: the tile feature
 - `src/controls/options.ts`: the radio group the cards and the feature use, with its opening and closing
 - `src/controls/order.ts`: the order of the options, and Home Assistant's history behind it. Which options show, and where, is only worked out when they're drawn or opened: they never move while they're on screen
 - `src/controls/conditions.ts`: checks an option's `visibility`, as the frontend's own `validate-condition.ts` does
+- `src/controls/press.ts`: tells a tap, a hold and a double tap apart, with the frontend's times. A hold or a double tap never picks
+- `src/controls/question.ts`: asks before a pick is sent
 - `src/controls/rest.ts`: the time after opening or closing in which no press counts, but for what has `data-always`: every Stop button needs it
 - `src/controls/back.ts`: the browser's back button, for what's open over the page
 - `src/controls/swipe.ts`: the row of options that scrolls sideways
 - `src/controls/slider.ts`: the slider behind every control, with the rules for touch
 - `src/controls/settle.ts`: what was asked for, until Home Assistant catches up
 - `src/drawing/`: `geometry.ts` places the slats, `picture.ts` draws small pictures and `window.ts` the large one
-- `src/editor/`: the editors of the cards and the feature. `select-editor.ts` holds a select's own fields, for every card that shows one, `config.ts` changes a config and `words.ts` holds every word they show
+- `src/editor/`: the editors of the cards and the feature. `select-editor.ts` holds a select's own fields, for every card that shows one, `tap-editor.ts` the panels for the actions and for the card itself, `config.ts` changes a config and `words.ts` holds every word they show
 - `src/parts.ts`: how a cover is read and moved
 - `src/ha/types.ts`: the parts of the frontend's `hass` the cards use
 
