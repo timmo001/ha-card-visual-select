@@ -21,7 +21,11 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { checkSelect, type SelectConfig } from "../controls/options";
+import {
+  checkSelect,
+  themeColor,
+  type SelectConfig,
+} from "../controls/options";
 import "../controls/options";
 import { PendingPosition } from "../controls/settle";
 import "../controls/slider";
@@ -43,21 +47,39 @@ import {
   isMoving,
   partActions,
   partPosition,
+  partState,
   runPart,
   setPartPosition,
   type CoverAction,
   type PartConfig,
   type Slats,
+  type StackSide,
 } from "../parts";
 import { blindsCardStyles } from "./blinds-card-styles";
+import {
+  bareCard,
+  hasTitle,
+  type BackgroundConfig,
+  type TitleConfig,
+} from "./title";
 
 export type Layout = "drawing" | "sliders" | "compact";
 
-export interface BlindsCardConfig extends LovelaceCardConfig {
+export interface BlindsCardConfig
+  extends LovelaceCardConfig, BackgroundConfig, Omit<TitleConfig, "show_name"> {
   parts: PartConfig[];
   slats?: Slats;
+  /** Where hanging slats gather when they're slid open. */
+  stack_side?: StackSide;
   setting?: SelectConfig;
+  setting_position?: "top" | "bottom";
   layout?: Layout;
+  /** The covers' names. The card's own is there once it's written. */
+  show_name?: boolean;
+  show_position?: boolean;
+  show_stop?: boolean;
+  show_ticks?: boolean;
+  color?: string;
 }
 
 interface PartView {
@@ -218,6 +240,8 @@ export class BlindsCard extends LitElement {
     const position = partPosition(config, stateObj);
     const drag = this._drags[config.entity];
     const asked = this._pending.get(config.entity)?.value;
+    const actions = partActions(config, stateObj);
+    const showsStop = this._config?.show_stop !== false;
 
     return {
       config,
@@ -226,9 +250,18 @@ export class BlindsCard extends LitElement {
       position,
       wanted: available ? (drag ?? asked ?? position) : undefined,
       dragging: drag !== undefined,
-      actions: partActions(config, stateObj),
-      stops: canStop(config, stateObj),
+      actions: showsStop
+        ? actions
+        : actions?.filter((action) => action !== "stop"),
+      stops: showsStop && canStop(config, stateObj),
     };
+  }
+
+  /** The slats gather on the right, so the curtain hangs from there. */
+  private get _stacksRight() {
+    return (
+      this._config?.slats === "vertical" && this._config.stack_side === "right"
+    );
   }
 
   protected override render() {
@@ -240,24 +273,19 @@ export class BlindsCard extends LitElement {
 
     const layout = config.layout ?? "drawing";
     const parts = config.parts.map((part) => this._view(hass, part));
+    const setting = this._renderSetting(hass, config);
+    const settingLast = config.setting_position === "bottom";
 
-    return html`<ha-card class=${layout} ?inert=${this.preview}>
-      ${
-        config.setting
-          ? html`<visual-cards-options
-              .hass=${hass}
-              .config=${config.setting}
-              .parts=${config.parts}
-              .slats=${config.slats ?? "horizontal"}
-              .label=${
-                hass.states[config.setting.entity]?.attributes.friendly_name ??
-                config.setting.entity
-              }
-              .preview=${this.preview}
-              @option-sent=${this._clearPending}
-            ></visual-cards-options>`
-          : nothing
-      }
+    return html`<ha-card
+      class=${classMap({
+        [layout]: true,
+        bare: config.background === "none",
+        "no-stops": config.show_stop === false,
+      })}
+      style=${config.color ? styleMap({ "--blinds-color": themeColor(config.color) }) : nothing}
+      ?inert=${this.preview}
+    >
+      ${this._renderTitle(hass, config)} ${settingLast ? nothing : setting}
       ${parts.length ? nothing : html`<p>Add a cover in the editor.</p>`}
       ${
         layout === "drawing" && parts.length
@@ -288,7 +316,46 @@ export class BlindsCard extends LitElement {
             </div>`
           : nothing
       }
+      ${settingLast ? setting : nothing}
     </ha-card>`;
+  }
+
+  /** It's about several covers, so a press on it has nothing to open. */
+  private _renderTitle(hass: HomeAssistant, config: BlindsCardConfig) {
+    const title: TitleConfig = {
+      name: config.name,
+      show_name: Boolean(config.name),
+      // A cover's own icon says open or closed, which is only true of that one
+      icon: config.icon || `mdi:blinds-${config.slats ?? "horizontal"}`,
+      show_icon: config.show_icon,
+      tap_action: { action: "none" },
+    };
+
+    return hasTitle(title)
+      ? html`<visual-cards-title
+          .hass=${hass}
+          .config=${title}
+          .preview=${this.preview}
+        ></visual-cards-title>`
+      : nothing;
+  }
+
+  private _renderSetting(hass: HomeAssistant, config: BlindsCardConfig) {
+    return config.setting
+      ? html`<visual-cards-options
+          .hass=${hass}
+          .config=${config.setting}
+          .parts=${config.parts}
+          .slats=${config.slats ?? "horizontal"}
+          .stackSide=${config.stack_side}
+          .label=${
+            hass.states[config.setting.entity]?.attributes.friendly_name ??
+            config.setting.entity
+          }
+          .preview=${this.preview}
+          @option-sent=${this._clearPending}
+        ></visual-cards-options>`
+      : nothing;
   }
 
   /** Hanging slats are one blind, however many motors it has. */
@@ -299,11 +366,13 @@ export class BlindsCard extends LitElement {
       const slide = parts.find(({ config: { kind } }) => kind === "slide");
       const tilt = parts.find(({ config: { kind } }) => kind === "tilt");
       const unknown = parts.filter(({ position }) => position === undefined);
+      const slideFoot = slide ? this._renderFoot(slide) : nothing;
 
       return html`<div class="door">
         <div class=${classMap({ pane: true, gone: unknown.length > 0 })}>
           <visual-cards-window
             slats="vertical"
+            .stackSide=${this._stacksRight ? "right" : "left"}
             .slide=${this._drawn(slide) ?? 0}
             .tilt=${this._drawn(tilt) ?? 50}
             .dark=${dark}
@@ -316,7 +385,7 @@ export class BlindsCard extends LitElement {
                   html`${
                     slide.available
                       ? html`<div
-                          class="grip"
+                          class=${classMap({ grip: true, right: this._stacksRight })}
                           data-knob
                           style=${styleMap({
                             "--at": String(1 - (slide.wanted ?? 0) / 100),
@@ -343,14 +412,19 @@ export class BlindsCard extends LitElement {
               : nothing
           }
         </div>
-        <div class="row">
-          ${slide ? this._renderFoot(slide) : nothing}
-          ${
-            tilt
-              ? html`${this._renderFoot(tilt)} ${this._renderSlider(tilt, "x")}`
-              : nothing
-          }
-        </div>
+        ${
+          slideFoot === nothing && !tilt
+            ? nothing
+            : html`<div class="row">
+                ${slideFoot}
+                ${
+                  tilt
+                    ? html`${this._renderFoot(tilt)}
+                      ${this._renderSlider(tilt, "x")}`
+                    : nothing
+                }
+              </div>`
+        }
       </div>`;
     }
 
@@ -412,7 +486,7 @@ export class BlindsCard extends LitElement {
       axis=${options.axis}
       .relative=${options.relative ?? false}
       .range=${options.range ?? 1}
-      .reverse=${options.axis === "x" && part.config.kind === "slide"}
+      .reverse=${options.axis === "x" && part.config.kind === "slide" && !this._stacksRight}
       .value=${part.wanted}
       .label=${part.name}
       .disabled=${!part.available}
@@ -450,21 +524,22 @@ export class BlindsCard extends LitElement {
     const { kind } = part.config;
     const value = part.wanted;
     const upright = axis === "y";
+    const right = !upright && this._stacksRight;
 
-    // Sideways, the bar is the curtain: it hangs from the left
+    // Sideways, the bar is the curtain: it hangs from the side it gathers on
     const at =
       value === undefined
         ? undefined
-        : (kind === "slide" && !upright ? 100 - value : value) / 100;
+        : (kind === "slide" && !upright && !right ? 100 - value : value) / 100;
 
     return this._slider(
       part,
       { axis },
       html`<div
-        class=${classMap({ track: true, upright, [kind]: true })}
+        class=${classMap({ track: true, upright, right, [kind]: true })}
         style=${at === undefined ? nothing : styleMap({ "--at": String(at) })}
       >
-        ${kind === "tilt" ? this._renderTicks(upright) : nothing}
+        ${kind === "tilt" && this._config?.show_ticks !== false ? this._renderTicks(upright) : nothing}
         ${
           at === undefined
             ? nothing
@@ -495,26 +570,41 @@ export class BlindsCard extends LitElement {
     const stateObj = this.hass?.states[config.entity];
 
     return stateObj && this.hass
-      ? this.hass.formatEntityState(stateObj)
+      ? this.hass.formatEntityState(stateObj, partState(config, stateObj))
       : "Not found";
   }
 
   private _renderFoot(part: PartView) {
     const { entity } = part.config;
+    const named = this._config?.show_name !== false;
+    const stops = part.stops && !part.actions;
 
+    // A word in its place says why there's no position, so that stays
     const value =
-      part.wanted === undefined ? this._stateOf(part) : `${part.wanted}%`;
+      part.wanted === undefined
+        ? this._stateOf(part)
+        : this._config?.show_position === false
+          ? nothing
+          : `${part.wanted}%`;
+
+    if (!named && !stops && value === nothing) {
+      return nothing;
+    }
 
     return html`<div class="foot">
-      <button
-        type="button"
-        class="name"
-        @click=${() => openMoreInfo(this, entity)}
-      >
-        ${part.name}
-      </button>
       ${
-        part.stops && !part.actions
+        named
+          ? html`<button
+              type="button"
+              class="name"
+              @click=${() => openMoreInfo(this, entity)}
+            >
+              ${part.name}
+            </button>`
+          : nothing
+      }
+      ${
+        stops
           ? html`<button
               type="button"
               class="stop"
@@ -526,7 +616,9 @@ export class BlindsCard extends LitElement {
                 <rect width="10" height="10" rx="2"></rect></svg
               >${value}
             </button>`
-          : html`<span class="value">${value}</span>`
+          : value === nothing
+            ? nothing
+            : html`<span class="value">${value}</span>`
       }
     </div>`;
   }
@@ -558,7 +650,7 @@ export class BlindsCard extends LitElement {
     }
   }
 
-  static override styles = blindsCardStyles;
+  static override styles = [blindsCardStyles, bareCard];
 }
 
 declare global {

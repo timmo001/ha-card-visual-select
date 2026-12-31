@@ -86,7 +86,9 @@ export const blindsCardStyles = css`
   .stop {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+    min-width: 44px;
     padding: 0 14px;
     border-radius: 16px;
     background: color-mix(in srgb, var(--disabled-color) 20%, transparent);
@@ -200,6 +202,11 @@ export const blindsCardStyles = css`
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
     transform: translateX(calc(var(--at) * -8px));
   }
+  .grip.right {
+    right: calc((var(--stack) + var(--at) * (1 - var(--stack))) * 100% - 12px);
+    left: auto;
+    transform: translateX(calc(var(--at) * 8px));
+  }
   .grip::before {
     content: "";
     position: absolute;
@@ -265,6 +272,10 @@ export const blindsCardStyles = css`
     width: calc(16px + var(--at) * (100% - 16px));
     background: var(--blinds-color);
     opacity: 0.45;
+  }
+  .right .bar {
+    left: auto;
+    width: calc(16px + (1 - var(--at)) * (100% - 16px));
   }
   .upright .bar {
     width: auto;
@@ -393,6 +404,10 @@ export const blindsCardStyles = css`
     flex: 0 0 84px;
     align-items: flex-start;
   }
+  /* Without the name, as wide in each row, so the sliders start together */
+  .row .foot:not(:has(.name)) {
+    flex-basis: 72px;
+  }
   .row .name {
     padding: 2px 4px;
     text-align: start;
@@ -459,12 +474,18 @@ export const blindsCardStyles = css`
         align-items: center;
         gap: 4px;
       }
+      .rows .foot:has(.name:only-child) {
+        flex-basis: 84px;
+      }
       .rows .name {
         flex: 0 0 84px;
         padding-block: 12px;
       }
       .rows .stop {
         margin-block: 0;
+      }
+      .no-stops .value {
+        line-height: 28px;
       }
       .rows .stop::before {
         inset-block: -8px;
