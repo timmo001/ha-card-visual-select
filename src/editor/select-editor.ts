@@ -4,7 +4,7 @@
  *
  * @module
  */
-import { mdiUnfoldMoreHorizontal, mdiViewGridOutline } from "@mdi/js";
+import { mdiSort, mdiUnfoldMoreHorizontal, mdiViewGridOutline } from "@mdi/js";
 import { html, nothing } from "lit";
 import {
   canOpen,
@@ -17,6 +17,7 @@ import {
   type OptionConfig,
   type SelectConfig,
 } from "../controls/options";
+import { historyDays, needsHistory, SORTS, sortOf } from "../controls/order";
 import type { HomeAssistant } from "../ha/types";
 import type { PartConfig, Slats } from "../parts";
 import { slatsChoice, wordChoice } from "./choices";
@@ -28,6 +29,7 @@ import {
   withValue,
 } from "./config";
 import { form, type Field } from "./form";
+import "./history-note";
 import "./options-editor";
 import "./panel";
 import "./parts-editor";
@@ -106,6 +108,43 @@ const COLLAPSED_COUNT: Field<SelectConfig> = {
   label: words.collapsedCount,
   default: words.collapsedDefault,
   selector: { number: { mode: "box", min: 0, max: 50 } },
+};
+
+const SORT = (days: number, helper?: string): Field<SelectConfig> => {
+  const labels = words.sorts(days);
+
+  return {
+    name: "sort",
+    label: words.sort,
+    helper,
+    required: true,
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: SORTS.map((value) => ({ value, label: labels[value] })),
+      },
+    },
+  };
+};
+
+const HISTORY: Field<SelectConfig> = {
+  name: "history_days",
+  label: words.historyDays,
+  selector: { number: { mode: "box", min: 1, max: 365 } },
+};
+
+const SELECTED_FIRST: Field<SelectConfig> = {
+  name: "selected_first",
+  label: words.selectedFirst,
+  helper: words.selectedFirstHint,
+  selector: { boolean: {} },
+};
+
+const SHOW_UNLISTED: Field<SelectConfig> = {
+  name: "show_unlisted",
+  label: words.showUnlisted,
+  helper: words.showUnlistedHint,
+  selector: { boolean: {} },
 };
 
 /** Where the select is shown. */
@@ -225,6 +264,46 @@ const openPanel = <Config extends SelectConfig>(
   </visual-cards-panel>`;
 };
 
+const orderPanel = <Config extends SelectConfig>(
+  hass: HomeAssistant,
+  config: Config,
+  change: (config: Config) => void
+) => {
+  const days = historyDays(config);
+  const used = needsHistory(config);
+
+  // Closed to only the picked option, it's first already
+  const leads =
+    !config.expandable || config.collapsed_count || config.selected_first;
+
+  return html`<visual-cards-panel
+    .header=${words.order}
+    .icon=${mdiSort}
+    .summary=${words.sorts(days)[sortOf(config)]}
+  >
+    ${form<Config>(
+      hass,
+      config,
+      [
+        SORT(days, used ? words.sortHint : undefined),
+        ...(used ? [HISTORY] : []),
+        ...(leads ? [SELECTED_FIRST] : []),
+      ],
+      change,
+      lookDefaults(config)
+    )}
+    ${
+      used
+        ? html`<visual-cards-history-note
+            .hass=${hass}
+            .entity=${config.entity}
+            .days=${days}
+          ></visual-cards-history-note>`
+        : nothing
+    }
+  </visual-cards-panel>`;
+};
+
 /**
  * `first` is what the card around it asks before the select's own fields, which
  * say nothing until there's a list.
@@ -245,6 +324,7 @@ export const selectFields = <Config extends SelectConfig>(
       ? html`${lookPanel(hass, config, changed, tile)}
         ${openPanel(hass, config, changed, place)}
         ${tile && !fitsTileRow(config) ? html`<p>${config.expandable ? words.tileOpens : words.tileHeight}</p>` : nothing}
+        ${orderPanel(hass, config, changed)}
         ${form<Config>(hass, config, [SELECTED_TAP], change)}`
       : nothing
   }`;
@@ -302,9 +382,23 @@ export const selectOptions = <Config extends SelectConfig>(
       .hass=${hass}
       .entity=${config.entity}
       .options=${config.options}
+      .onlyListed=${config.show_unlisted === false}
+      .fixed=${sortOf(config) !== "custom"}
       .parts=${drawn.parts ?? picturedParts(config)}
       .slats=${drawn.slats ?? "horizontal"}
       @options-changed=${(ev: CustomEvent<{ options: OptionConfig[] }>) =>
         change(withOptions(config, ev.detail.options))}
     ></visual-cards-options-editor>
+    ${
+      // Without a list, there would be nothing left to show
+      config.options?.length || config.show_unlisted === false
+        ? form<Config>(
+            hass,
+            config,
+            [SHOW_UNLISTED],
+            (after) => change(withLook(config, after)),
+            lookDefaults(config)
+          )
+        : nothing
+    }
   </section>`;

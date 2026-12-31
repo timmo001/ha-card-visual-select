@@ -5,10 +5,12 @@ import {
   moved,
   optionRows,
   savedOptions,
+  stateFields,
   withFirstSlide,
   withForm,
   withLook,
   withPosition,
+  withStateFields,
 } from "./config";
 
 const AVAILABLE = ["Open", "Halfway", "Closed"];
@@ -66,6 +68,12 @@ describe("the options of a config", () => {
 
   it("aren't dropped while the entity says nothing", () => {
     expect(savedOptions([{ option: "Open" }])).toEqual([{ option: "Open" }]);
+  });
+
+  it("stay named when only those show", () => {
+    const all = AVAILABLE.map((option) => ({ option }));
+
+    expect(savedOptions(all, AVAILABLE, true)).toEqual(all);
   });
 });
 
@@ -231,4 +239,51 @@ it("has other defaults in a tile", () => {
   expect(
     withLook(written, { ...written, expand_mode: "inline" }, true)
   ).toEqual({ ...written, expand_mode: "inline" });
+});
+
+it("drops the days of history with the order that reads them", () => {
+  const written: SelectConfig = {
+    entity: "select.scene",
+    sort: "last_used",
+    history_days: 5,
+  };
+
+  expect(withLook(written, { ...written, sort: "most_used" })).toEqual({
+    ...written,
+    sort: "most_used",
+  });
+  expect(withLook(written, { ...written, sort: "custom" })).toEqual({
+    entity: "select.scene",
+  });
+});
+
+describe("the fields for a condition", () => {
+  const SUMMER = {
+    condition: "state",
+    entity: "sensor.season",
+    state: "summer",
+  };
+
+  it("write what a dashboard reads", () => {
+    const fields = { entity: "sensor.season", states: ["summer"] };
+
+    expect(stateFields([SUMMER])).toEqual(fields);
+    expect(withStateFields(fields, fields)).toEqual([SUMMER]);
+    expect(
+      withStateFields(fields, { ...fields, states: ["spring", "summer"] })
+    ).toEqual([{ ...SUMMER, state: ["spring", "summer"] }]);
+    expect(withStateFields(fields, { entity: "sun.sun" })).toEqual([
+      { condition: "state", entity: "sun.sun" },
+    ]);
+    expect(withStateFields(fields, {})).toBeUndefined();
+  });
+
+  it.each([
+    ["more than one", [SUMMER, SUMMER]],
+    ["an attribute", [{ ...SUMMER, attribute: "next" }]],
+    ["not a state", [{ ...SUMMER, state_not: "winter" }]],
+    ["another kind", [{ condition: "user", users: [] }]],
+  ])("give way to YAML for %s, which they'd drop", (_name, visibility) => {
+    expect(stateFields(visibility)).toBeUndefined();
+  });
 });

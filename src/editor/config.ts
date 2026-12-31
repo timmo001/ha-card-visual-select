@@ -13,6 +13,8 @@ import {
   type OptionConfig,
   type SelectConfig,
 } from "../controls/options";
+import { listOf, type Condition } from "../controls/conditions";
+import { HISTORY_DAYS, needsHistory } from "../controls/order";
 import type { HomeAssistant } from "../ha/types";
 import {
   partPosition,
@@ -77,6 +79,10 @@ export const lookDefaults = (config: SelectConfig, tile = false) =>
     close_on_select: true,
     expanded: false,
     collapsed_count: 0,
+    sort: "custom",
+    selected_first: false,
+    history_days: HISTORY_DAYS,
+    show_unlisted: true,
   }) as const satisfies Partial<SelectConfig>;
 
 /**
@@ -103,6 +109,10 @@ export const withLook = <Config extends SelectConfig>(
     "close_on_select",
     "expanded",
     "collapsed_count",
+    "sort",
+    "selected_first",
+    "history_days",
+    "show_unlisted",
   ] as const) {
     if (after[key] !== before[key] && after[key] === defaults[key]) {
       result = withValue(result, key, undefined);
@@ -122,6 +132,10 @@ export const withLook = <Config extends SelectConfig>(
     expandMode(after, tile) === "dialog"
   ) {
     drop("expanded");
+  }
+
+  if (needsHistory(before) && !needsHistory(after)) {
+    drop("history_days");
   }
 
   if (result.show_label === false && result.show_picture === false) {
@@ -170,12 +184,18 @@ export const optionRows = (
 
 /**
  * The options to save. The card puts those the config doesn't name last, so
- * the last ones are left out when they'd say nothing but the same place.
+ * the last ones are left out when they'd say nothing but the same place. With
+ * `onlyListed` it doesn't show those, so to be named says enough.
  */
 export const savedOptions = (
   options: OptionConfig[],
-  available?: string[]
+  available?: string[],
+  onlyListed = false
 ): OptionConfig[] => {
+  if (onlyListed) {
+    return options;
+  }
+
   const order = (configured: OptionConfig[]) =>
     JSON.stringify(
       optionRows(configured, available).map(({ config }) => config.option)
@@ -193,6 +213,51 @@ export const savedOptions = (
   }
 
   return options.slice(0, count);
+};
+
+/** The states of one entity: the only conditions that have fields. */
+export interface StateFields {
+  entity?: string;
+  states?: string[];
+}
+
+/** Nothing when the fields would leave something out. */
+export const stateFields = (
+  visibility: OptionConfig["visibility"]
+): StateFields | undefined => {
+  const [first, ...others] = listOf(visibility);
+
+  if (first === undefined) {
+    return {};
+  }
+
+  const { condition, entity, state, ...rest } = first;
+
+  return condition === "state" &&
+    entity &&
+    !others.length &&
+    !Object.keys(rest).length
+    ? { entity, states: listOf(state) }
+    : undefined;
+};
+
+/** Another entity has other states. */
+export const withStateFields = (
+  before: StateFields,
+  { entity, states = [] }: StateFields
+): Condition[] | undefined => {
+  if (!entity) {
+    return undefined;
+  }
+
+  const kept = entity === before.entity ? states : [];
+  const condition = { condition: "state", entity };
+
+  return [
+    kept.length
+      ? { ...condition, state: kept.length === 1 ? kept[0] : kept }
+      : condition,
+  ];
 };
 
 export const withOptions = <Config extends { options?: OptionConfig[] }>(

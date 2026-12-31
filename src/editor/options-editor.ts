@@ -6,7 +6,8 @@
  */
 import { mdiClose, mdiEye, mdiEyeOff } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
+import { listOf, unknownConditions } from "../controls/conditions";
 import type { OptionConfig } from "../controls/options";
 import { settingPicture } from "../drawing/picture";
 import type { HomeAssistant } from "../ha/types";
@@ -17,9 +18,12 @@ import {
   positionsNow,
   restPosition,
   savedOptions,
+  stateFields,
   withPosition,
+  withStateFields,
   withValue,
   type OptionRow,
+  type StateFields,
 } from "./config";
 import { form, type Field } from "./form";
 import "./rows";
@@ -44,6 +48,54 @@ const ADDRESS = (name: "image" | "dark_mode_image"): Field<OptionConfig> => ({
   selector: { text: {} },
 });
 
+const ENTITY: Field<StateFields> = {
+  name: "entity",
+  label: words.visibilityEntity,
+  selector: { entity: {} },
+};
+
+const YAML: Field<OptionConfig> = {
+  name: "visibility",
+  label: words.visibilityYaml,
+  selector: { object: {} },
+};
+
+/** The domains whose entities are on or off, which they don't say. */
+const ON_OFF = /^(binary_sensor|input_boolean|switch|light|fan|automation)\./;
+
+/** Any other state can be typed. */
+const STATES = (
+  hass: HomeAssistant,
+  { entity = "", states = [] }: StateFields
+): Field<StateFields> => {
+  const stateObj = hass.states[entity];
+
+  const listed: string[] =
+    stateObj?.attributes.options ?? (ON_OFF.test(entity) ? ["on", "off"] : []);
+
+  return {
+    name: "states",
+    label: words.visibilityStates,
+    selector: {
+      select: {
+        mode: "dropdown",
+        multiple: true,
+        custom_value: true,
+        options: [
+          ...new Set([
+            ...listed,
+            ...(stateObj ? [stateObj.state] : []),
+            ...states,
+          ]),
+        ].map((value) => ({
+          value,
+          label: stateObj ? hass.formatEntityState(stateObj, value) : value,
+        })),
+      },
+    },
+  };
+};
+
 /** The address of an uploaded image says nothing to a person. */
 const isUploaded = (address: string) =>
   /^\/api\/image\/serve\/[\da-f]{32}\//.test(address);
@@ -60,12 +112,21 @@ export class VisualCardsOptionsEditor extends LitElement {
 
   @property() public slats: Slats = "horizontal";
 
+  /** The card leaves out what the config doesn't name. */
+  @property({ type: Boolean }) public onlyListed = false;
+
+  /** The order comes from something else. */
+  @property({ type: Boolean }) public fixed = false;
+
+  /** The options whose conditions are edited as YAML. */
+  @state() private _asYaml: ReadonlySet<string> = new Set();
+
   private get _available(): string[] | undefined {
     return this.hass.states[this.entity]?.attributes.options;
   }
 
   private _change(changed: OptionConfig[]) {
-    const options = savedOptions(changed, this._available);
+    const options = savedOptions(changed, this._available, this.onlyListed);
     this.options = options;
     this.dispatchEvent(
       new CustomEvent("options-changed", { detail: { options } })
@@ -94,10 +155,12 @@ export class VisualCardsOptionsEditor extends LitElement {
       </div>
       <visual-cards-rows
         .rows=${rows.map((_, index) => this._row(rows, index))}
+        .fixed=${this.fixed}
         @row-moved=${(ev: CustomEvent<{ from: number; to: number }>) =>
           this._change(
-            moved(rows, ev.detail.from, ev.detail.to).map(
-              ({ config }) => config
+            this._named(
+              moved(rows, ev.detail.from, ev.detail.to),
+              rows[ev.detail.from]
             )
           )}
       ></visual-cards-rows>
@@ -117,8 +180,16 @@ export class VisualCardsOptionsEditor extends LitElement {
       }`;
   }
 
+  /** Naming an option shows it when only those are, so only `row` gets named. */
+  private _named(rows: OptionRow[], row: OptionRow) {
+    return rows.flatMap((one) =>
+      one.listed || one === row || !this.onlyListed ? [one.config] : []
+    );
+  }
+
   private _row(rows: OptionRow[], index: number): Row {
-    const { config, gone } = rows[index];
+    const { config, gone, listed } = rows[index];
+    const out = this.onlyListed && !listed;
     const stateObj = this.hass.states[this.entity];
 
     const own =
@@ -130,8 +201,13 @@ export class VisualCardsOptionsEditor extends LitElement {
 
     const change = (changed: OptionConfig) => {
       if (changed !== config) {
+        const row = { ...rows[index], config: changed };
+
         this._change(
-          rows.map((row, at) => (at === index ? changed : row.config))
+          this._named(
+            rows.map((other, at) => (at === index ? row : other)),
+            row
+          )
         );
       }
     };
@@ -141,8 +217,10 @@ export class VisualCardsOptionsEditor extends LitElement {
       key: `${config.option} ${rows.slice(0, index).filter((row) => row.config.option === config.option).length}`,
       name,
       secondary:
-        [gone && words.gone, name !== own && own].filter(Boolean).join(" · ") ||
-        undefined,
+        [gone && words.gone, out && words.notListed, name !== own && own]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+      summary: listOf(config.visibility).length ? words.sometimes : undefined,
       picture: this._renderSmall(config),
       button: gone
         ? {
@@ -156,14 +234,19 @@ export class VisualCardsOptionsEditor extends LitElement {
               ),
           }
         : {
-            label: config.hidden ? words.show(name) : words.hide(name),
-            path: config.hidden ? mdiEyeOff : mdiEye,
+            label: config.hidden || out ? words.show(name) : words.hide(name),
+            path: config.hidden || out ? mdiEyeOff : mdiEye,
             press: () =>
-              change(withValue(config, "hidden", !config.hidden || undefined)),
+              change(
+                out
+                  ? { ...config }
+                  : withValue(config, "hidden", !config.hidden || undefined)
+              ),
           },
       content: () => html`
         ${form(this.hass, config, [LABEL(own)], change)}
         ${this._renderLooks(config, change)}
+        ${this._renderVisibility(config, change)}
         ${this.parts.length ? this._renderPicture(config, change) : nothing}
       `,
     };
@@ -205,6 +288,68 @@ export class VisualCardsOptionsEditor extends LitElement {
         </div>
       </ha-expansion-panel>
     `;
+  }
+
+  /** Fields for the states of one entity, and YAML for everything else. */
+  private _renderVisibility(
+    config: OptionConfig,
+    change: (config: OptionConfig) => void
+  ) {
+    const { option, visibility } = config;
+    const fields = stateFields(visibility);
+    const asYaml = !fields || this._asYaml.has(option);
+    const unfinished = fields?.entity && !fields.states?.length;
+    const unknown = unfinished ? [] : unknownConditions(visibility);
+
+    const save = (after: OptionConfig["visibility"]) =>
+      change(
+        withValue(
+          config,
+          "visibility",
+          listOf(after).length ? after : undefined
+        )
+      );
+
+    return html`<ha-expansion-panel
+      outlined
+      .header=${words.visibility}
+      .secondary=${listOf(visibility).length ? words.sometimes : words.always}
+    >
+      <div class="images">
+        ${
+          asYaml
+            ? form(this.hass, config, [YAML], (after) => save(after.visibility))
+            : form(
+                this.hass,
+                fields,
+                [ENTITY, ...(fields.entity ? [STATES(this.hass, fields)] : [])],
+                (after) => save(withStateFields(fields, after))
+              )
+        }
+        ${unfinished ? html`<p class="hint">${words.visibilityUnfinished}</p>` : nothing}
+        ${unknown.length ? html`<p class="hint">${words.cantCheck(unknown)}</p>` : nothing}
+        <p class="hint">${words.visibilityHint}</p>
+        ${
+          fields
+            ? html`<div class="buttons">
+                <ha-button
+                  appearance="plain"
+                  @click=${() => {
+                    const others = [...this._asYaml].filter(
+                      (name) => name !== option
+                    );
+
+                    this._asYaml = new Set(
+                      asYaml ? others : [...others, option]
+                    );
+                  }}
+                  >${asYaml ? words.asFields : words.asYaml}</ha-button
+                >
+              </div>`
+            : nothing
+        }
+      </div>
+    </ha-expansion-panel>`;
   }
 
   /**

@@ -28,6 +28,9 @@ export interface Row {
 export class VisualCardsRows extends LitElement {
   @property({ attribute: false }) public rows: Row[] = [];
 
+  /** Whether their order means anything. */
+  @property({ type: Boolean }) public fixed = false;
+
   @queryAll("ha-expansion-panel") private _panels!: NodeListOf<HTMLElement>;
 
   @queryAll(".handle") private _handles!: NodeListOf<HTMLElement>;
@@ -51,7 +54,7 @@ export class VisualCardsRows extends LitElement {
       panel.toggleAttribute("expanded", index === at);
     });
 
-    // The only row has no handle
+    // Without an order to change, a row has no handle
     (this._handles.item(at) ?? panels[at]?.parentElement)?.focus();
   }
 
@@ -90,7 +93,7 @@ export class VisualCardsRows extends LitElement {
 
     return html`<div class="row" role="listitem" tabindex="-1" data-key=${key}>
       ${
-        this.rows.length > 1
+        this.rows.length > 1 && !this.fixed
           ? html`<div
               class="handle"
               role="button"
@@ -136,7 +139,7 @@ export class VisualCardsRows extends LitElement {
     return html`<div class="content">
       ${row.content()}
       ${
-        length > 1
+        length > 1 && !this.fixed
           ? html`<div class="buttons">
               <ha-button
                 appearance="plain"

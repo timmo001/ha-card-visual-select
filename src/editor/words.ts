@@ -54,6 +54,22 @@ export const words = {
   tileOpens:
     "This needs more than one line: set the tile's height to automatic. With a fixed height, it's closed to one line and opens over the page.",
 
+  order: "Order",
+  sort: "Put in order by",
+  sorts: (days: number) => ({
+    custom: "As listed below",
+    entity: "As in Home Assistant",
+    name: "Name",
+    last_used: "Last used",
+    most_used: `Most used in the last ${days === 1 ? "day" : `${days} days`}`,
+  }),
+  sortHint:
+    "From Home Assistant's history. A new order shows the next time the card is drawn or opened, never while the options are on screen.",
+  historyDays: "Days of history to look at",
+  noHistory: "No history for this list yet",
+  selectedFirst: "Picked option first",
+  selectedFirstHint: "From the next time the card is drawn or opened.",
+
   selectName: "Title",
   columns: "Options in a row",
   columnsDefault: "As many as fit",
@@ -68,6 +84,25 @@ export const words = {
   removeGone: "Remove the options the list no longer has",
   hide: (option: string) => `Hide ${option}`,
   show: (option: string) => `Show ${option}`,
+  showUnlisted: "Show options not listed here",
+  showUnlistedHint:
+    "Off, the options with a crossed-out eye and new ones stay out.",
+  notListed: "Not listed",
+
+  visibility: "Only show when",
+  always: "Always shown",
+  sometimes: "Only shown at times",
+  visibilityEntity: "Entity",
+  visibilityStates: "Is one of",
+  visibilityYaml: "Conditions",
+  visibilityHint:
+    "The picked option always shows. What changes takes effect the next time the card is drawn or opened.",
+  visibilityUnfinished: "Until there's a state to check, the option shows.",
+  cantCheck: (names: string[]) =>
+    `The card can't check ${new Intl.ListFormat("en").format(names.map((name) => `“${name}”`))} as written here, so that doesn't hide the option.`,
+  asYaml: "Edit as YAML",
+  asFields: "Edit with fields",
+
   icon: "Icon",
   color: "Color",
   image: "Image",

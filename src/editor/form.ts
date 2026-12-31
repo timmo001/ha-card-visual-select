@@ -12,13 +12,15 @@ import { withForm } from "./config";
 type Selector =
   | {
       entity: {
-        filter: { domain: string | string[] };
+        filter?: { domain: string | string[] };
         exclude_entities?: string[];
       };
     }
   | {
       select: {
         mode: "list" | "dropdown";
+        multiple?: boolean;
+        custom_value?: boolean;
         options: { value: string; label: string }[];
       };
     }
@@ -26,6 +28,7 @@ type Selector =
   | { number: { mode: "box"; min: number; max: number } }
   | { ui_action: { default_action: "none" } }
   | { text: object }
+  | { object: object }
   | { icon: object }
   | { ui_color: object };
 
