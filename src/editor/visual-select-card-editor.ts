@@ -13,27 +13,27 @@ import { withFirstSlide, withOptions, withValue } from "./config";
 import { form, type Field } from "./form";
 import "./options-editor";
 import "./parts-editor";
-import { slatsField } from "./choices";
+import { choice, slatsField } from "./choices";
 import { editorStyles } from "./styles";
 import { words } from "./words";
 
-const FIELDS: Field<VisualSelectCardConfig>[] = [
+const FIELDS = (own: string): Field<VisualSelectCardConfig>[] => [
   {
     name: "entity",
-    label: words.selectEntity,
+    label: words.list,
     required: true,
     selector: { entity: { filter: { domain: ["input_select", "select"] } } },
   },
   {
     name: "name",
     label: words.selectName,
-    helper: words.selectNameHint,
+    default: own,
     selector: { text: {} },
   },
   {
     name: "columns",
     label: words.columns,
-    helper: words.columnsHint,
+    default: words.columnsDefault,
     selector: { number: { mode: "box", min: 1, max: 12 } },
   },
   {
@@ -75,8 +75,11 @@ export class VisualSelectCardEditor extends LitElement {
     const pictured = picturedParts(config);
     const parts = config.parts ?? pictured;
 
+    const own =
+      hass.states[config.entity]?.attributes.friendly_name ?? config.entity;
+
     return html`
-      ${form(hass, config, FIELDS, this._change)}
+      ${form(hass, config, FIELDS(own), this._change)}
       <section>
         <h3>${words.pictureCovers}</h3>
         <p>${words.pictureCoversHint}</p>
@@ -98,10 +101,10 @@ export class VisualSelectCardEditor extends LitElement {
         ></visual-cards-parts-editor>
         ${
           parts.length
-            ? form<VisualSelectCardConfig>(
+            ? choice<VisualSelectCardConfig>(
                 hass,
                 config,
-                [slatsField],
+                slatsField,
                 this._change,
                 { slats: "horizontal" }
               )

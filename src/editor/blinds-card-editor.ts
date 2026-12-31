@@ -13,7 +13,7 @@ import { withFirstSlide, withOptions, withValue } from "./config";
 import { form, type Field } from "./form";
 import "./options-editor";
 import "./parts-editor";
-import { layoutField, slatsField } from "./choices";
+import { choice, layoutField, slatsField } from "./choices";
 import { editorStyles } from "./styles";
 import { words } from "./words";
 
@@ -22,7 +22,7 @@ type Config = Omit<BlindsCardConfig, "parts"> & { parts?: PartConfig[] };
 
 const SETTING: Field<SelectConfig> = {
   name: "entity",
-  label: words.settingEntity,
+  label: words.list,
   selector: { entity: { filter: { domain: ["input_select", "select"] } } },
 };
 
@@ -67,8 +67,10 @@ export class BlindsCardEditor extends LitElement {
       this._change(withValue(config, "setting", changed));
 
     return html`
-      ${form<Config>(hass, config, [layoutField, slatsField], this._change, {
+      ${choice<Config>(hass, config, layoutField, this._change, {
         layout: "drawing",
+      })}
+      ${choice<Config>(hass, config, slatsField, this._change, {
         slats: "horizontal",
       })}
       <section>

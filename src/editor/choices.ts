@@ -3,8 +3,10 @@
  *
  * @module
  */
+import { html } from "lit";
+import type { HomeAssistant } from "../ha/types";
 import type { Slats } from "../parts";
-import type { Field } from "./form";
+import { form, type Field } from "./form";
 import { words } from "./words";
 
 /** A gray that reads on a light and on a dark dialog: an image has no theme. */
@@ -57,3 +59,15 @@ export const slatsField: Field<{ slats?: Slats }> = {
   required: true,
   selector: boxes(words.slatsOptions, ["horizontal", "vertical"]),
 };
+
+/** Home Assistant's boxes are radio buttons without a name for all of them. */
+export const choice = <Config extends object>(
+  hass: HomeAssistant,
+  config: Config,
+  field: Field<Config>,
+  change: (config: Config) => void,
+  shown: Partial<Config>
+) =>
+  html`<div role="group" aria-label=${field.label}>
+    ${form(hass, config, [field], change, shown)}
+  </div>`;

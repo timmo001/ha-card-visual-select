@@ -8,7 +8,7 @@ import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { HomeAssistant } from "../ha/types";
-import type { PartConfig } from "../parts";
+import { isAvailable, type PartConfig } from "../parts";
 import { moved, suggestKind } from "./config";
 import { form } from "./form";
 import "./rows";
@@ -90,7 +90,12 @@ export class VisualCardsPartsEditor extends LitElement {
     return {
       key: this._keys[index],
       name,
-      secondary: stateObj ? words.kinds[part.kind] : words.notFound,
+      secondary: isAvailable(stateObj)
+        ? undefined
+        : stateObj
+          ? this.hass.formatEntityState(stateObj)
+          : words.notFound,
+      summary: words.kinds[part.kind],
       button: {
         label: words.remove(name),
         path: mdiClose,
@@ -115,7 +120,7 @@ export class VisualCardsPartsEditor extends LitElement {
             {
               name: "name",
               label: words.coverName,
-              helper: words.coverNameHint,
+              default: stateObj?.attributes.friendly_name ?? part.entity,
               selector: { text: {} },
             },
             {

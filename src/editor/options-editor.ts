@@ -29,7 +29,7 @@ import { words } from "./words";
 const LABEL = (own: string): Field<OptionConfig> => ({
   name: "label",
   label: words.label,
-  helper: words.labelHint(own),
+  default: own,
   selector: { text: {} },
 });
 
@@ -38,14 +38,15 @@ const LOOKS: Field<OptionConfig>[] = [
   { name: "color", label: words.color, selector: { ui_color: {} } },
 ];
 
-const IMAGES = [
-  { name: "image", label: words.image, address: words.imageAddress },
-  {
-    name: "dark_mode_image",
-    label: words.imageDark,
-    address: words.imageDarkAddress,
-  },
-] as const;
+const ADDRESS = (name: "image" | "dark_mode_image"): Field<OptionConfig> => ({
+  name,
+  label: words.imageAddress,
+  selector: { text: {} },
+});
+
+/** The address of an uploaded image says nothing to a person. */
+const isUploaded = (address: string) =>
+  /^\/api\/image\/serve\/[\da-f]{32}\//.test(address);
 
 @customElement("visual-cards-options-editor")
 export class VisualCardsOptionsEditor extends LitElement {
@@ -146,9 +147,9 @@ export class VisualCardsOptionsEditor extends LitElement {
       // Written by hand, a config can name an option twice
       key: `${config.option} ${rows.slice(0, index).filter((row) => row.config.option === config.option).length}`,
       name,
-      secondary: [gone && words.gone, name !== own && own]
-        .filter(Boolean)
-        .join(" · "),
+      secondary:
+        [gone && words.gone, name !== own && own].filter(Boolean).join(" · ") ||
+        undefined,
       picture: this._renderSmall(config),
       button: gone
         ? {
@@ -203,30 +204,43 @@ export class VisualCardsOptionsEditor extends LitElement {
       ${form(this.hass, config, LOOKS, change)}
       <ha-expansion-panel outlined .header=${words.image}>
         <div class="images">
-          ${IMAGES.map(
-            ({ name, label, address }) => html`
-              <ha-picture-upload
-                .hass=${this.hass}
-                .label=${label}
-                .value=${config[name] ?? null}
-                .original=${true}
-                @change=${(
-                  ev: Event & { currentTarget: { value?: string } }
-                ) => {
-                  ev.stopPropagation();
-                  change(withValue(config, name, ev.currentTarget.value));
-                }}
-              ></ha-picture-upload>
-              ${form(
-                this.hass,
-                config,
-                [{ name, label: address, selector: { text: {} } }],
-                change
-              )}
-            `
-          )}
+          ${this._renderImage("image", config, change)}
+          <div class="images" role="group" aria-labelledby="dark">
+            <span id="dark">${words.imageDark}</span>
+            ${this._renderImage("dark_mode_image", config, change)}
+          </div>
         </div>
       </ha-expansion-panel>
+    `;
+  }
+
+  /**
+   * One field for each image: an address that was typed, or the upload box. The
+   * address comes first, so that it stays put when typing takes the box away.
+   */
+  private _renderImage(
+    name: "image" | "dark_mode_image",
+    config: OptionConfig,
+    change: (config: OptionConfig) => void
+  ) {
+    const address = config[name];
+    const uploaded = address !== undefined && isUploaded(address);
+
+    return html`
+      ${uploaded ? nothing : form(this.hass, config, [ADDRESS(name)], change)}
+      ${
+        uploaded || !address
+          ? html`<ha-picture-upload
+              .hass=${this.hass}
+              .value=${address ?? null}
+              .original=${true}
+              @change=${(ev: Event & { currentTarget: { value?: string } }) => {
+                ev.stopPropagation();
+                change(withValue(config, name, ev.currentTarget.value));
+              }}
+            ></ha-picture-upload>`
+          : nothing
+      }
     `;
   }
 
@@ -236,7 +250,14 @@ export class VisualCardsOptionsEditor extends LitElement {
   ) {
     const { picture } = config;
     const now = positionsNow(this.hass, this.parts);
-    const known = Object.keys(now).length > 0;
+
+    const nameOf = (part: PartConfig) =>
+      part.name ??
+      this.hass.states[part.entity]?.attributes.friendly_name ??
+      part.entity;
+
+    const silent = this.parts.filter(({ entity }) => !(entity in now));
+    const known = silent.length < this.parts.length;
 
     const drawn =
       picture ??
@@ -252,11 +273,7 @@ export class VisualCardsOptionsEditor extends LitElement {
           ${this.parts.map((part) => {
             const value = drawn[part.entity];
             const shown = value ?? restPosition(part);
-
-            const name =
-              part.name ??
-              this.hass.states[part.entity]?.attributes.friendly_name ??
-              part.entity;
+            const name = nameOf(part);
 
             return html`<label class="slider">
               <span
@@ -290,7 +307,6 @@ export class VisualCardsOptionsEditor extends LitElement {
         </div>
       </div>
       ${picture ? nothing : html`<p class="hint">${words.noPicture}</p>`}
-      ${known ? nothing : html`<p class="hint">${words.cantFill}</p>`}
       <div class="buttons">
         <ha-button
           appearance="filled"
@@ -308,7 +324,14 @@ export class VisualCardsOptionsEditor extends LitElement {
               >`
             : nothing
         }
-      </div>`;
+      </div>
+      ${
+        silent.length
+          ? html`<p class="hint">
+              ${known ? words.cantFillAll(silent.map(nameOf)) : words.cantFill}
+            </p>`
+          : nothing
+      }`;
   }
 
   static override styles = css`

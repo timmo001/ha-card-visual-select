@@ -18,7 +18,6 @@ export const words = {
   addCover: "Add a cover",
   cover: "Cover",
   coverName: "Name",
-  coverNameHint: "Leave empty to use the cover's own name.",
   kind: "What it does",
   kinds: {
     tilt: "Turns the slats",
@@ -26,18 +25,15 @@ export const words = {
   },
   notFound: "Not found",
 
+  list: "List to pick from",
   setting: "Setting",
-  settingHint:
-    "A list you pick from, like Open or Closed. The card shows its options as pictures above the covers.",
-  settingEntity: "List to pick from",
+  settingHint: "Its options are shown as pictures above the covers.",
   removeSetting: "Remove the setting and its pictures",
   selectedTap: "When the picked option is tapped again",
 
-  selectEntity: "List to pick from",
   selectName: "Title",
-  selectNameHint: "Leave empty to use the list's own name.",
   columns: "Options in a row",
-  columnsHint: "Leave empty for as many as fit.",
+  columnsDefault: "As many as fit",
   pictureCovers: "Covers in the pictures",
   pictureCoversHint:
     "Only for options that move blinds: add the covers, then draw each option below.",
@@ -45,7 +41,6 @@ export const words = {
   options: "Options",
   noOptions: "This list has no options.",
   label: "Label",
-  labelHint: (option: string) => `Leave empty to show “${option}”.`,
   gone: "The list no longer has this option",
   removeGone: "Remove the options the list no longer has",
   hide: (option: string) => `Hide ${option}`,
@@ -53,9 +48,8 @@ export const words = {
   icon: "Icon",
   color: "Color",
   image: "Image",
-  imageAddress: "Address of the image",
-  imageDark: "Image in dark mode",
-  imageDarkAddress: "Address of the image in dark mode",
+  imageAddress: "Address",
+  imageDark: "In dark mode",
   shownFirst: "The drawn picture is shown instead of the icon and the image.",
 
   picture: "Picture",
@@ -63,6 +57,10 @@ export const words = {
   notInPicture: "not in the picture yet",
   fill: "Use where the blinds are now",
   cantFill: "The covers don't say where they are.",
+  cantFillAll: (names: string[]) =>
+    names.length === 1
+      ? `${names[0]} doesn't say where it is, so it stays as drawn.`
+      : `${new Intl.ListFormat("en").format(names)} don't say where they are, so they stay as drawn.`,
   removePicture: "Remove the picture",
 
   move: (name: string) => `Move ${name}`,
