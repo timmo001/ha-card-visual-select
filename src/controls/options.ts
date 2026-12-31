@@ -18,7 +18,7 @@ export interface OptionConfig {
   label?: string;
   icon?: string;
   image?: string;
-  image_dark?: string;
+  dark_mode_image?: string;
   color?: string;
   picture?: Record<string, number>;
   hidden?: boolean;
@@ -222,15 +222,20 @@ export class VisualCardsOptions extends LitElement {
     </button>`;
   }
 
-  private _renderPicture({ picture, image, image_dark, icon }: OptionConfig) {
+  private _renderPicture({
+    picture,
+    image,
+    dark_mode_image,
+    icon,
+  }: OptionConfig) {
     if (picture) {
       return settingPicture(picture, this.parts, this.slats);
     }
 
     if (image) {
-      const dark = this.hass.themes?.darkMode && image_dark;
+      const dark = this.hass.themes?.darkMode && dark_mode_image;
 
-      return html`<img alt="" src=${dark ? image_dark : image} />`;
+      return html`<img alt="" src=${dark ? dark_mode_image : image} />`;
     }
 
     return icon ? html`<ha-icon .icon=${icon}></ha-icon>` : nothing;

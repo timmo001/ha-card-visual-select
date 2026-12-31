@@ -41,7 +41,7 @@ const LOOKS: Field<OptionConfig>[] = [
 const IMAGES = [
   { name: "image", label: words.image, address: words.imageAddress },
   {
-    name: "image_dark",
+    name: "dark_mode_image",
     label: words.imageDark,
     address: words.imageDarkAddress,
   },
@@ -167,15 +167,20 @@ export class VisualCardsOptionsEditor extends LitElement {
     };
   }
 
-  private _renderSmall({ picture, image, image_dark, icon }: OptionConfig) {
+  private _renderSmall({
+    picture,
+    image,
+    dark_mode_image,
+    icon,
+  }: OptionConfig) {
     if (picture) {
       return settingPicture(picture, this.parts, this.slats);
     }
 
     if (image) {
-      const dark = this.hass.themes?.darkMode && image_dark;
+      const dark = this.hass.themes?.darkMode && dark_mode_image;
 
-      return html`<img alt="" src=${dark ? image_dark : image} />`;
+      return html`<img alt="" src=${dark ? dark_mode_image : image} />`;
     }
 
     return icon ? html`<ha-icon .icon=${icon}></ha-icon>` : undefined;

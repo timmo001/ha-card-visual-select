@@ -18,17 +18,17 @@ options:
     color: deep-purple
   - option: Reading
     image: /local/reading.png
-    image_dark: /local/reading-dark.png
+    dark_mode_image: /local/reading-dark.png
 ```
 
-| Option                | Does                                                                                                                                                                          |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entity`              | A `select` or `input_select`                                                                                                                                                  |
-| `name`                | Shown above the options. Default: the entity's name                                                                                                                           |
-| `options`             | The order to show them in. Each has an `option`, and optionally a `label`, `icon`, `image`, `image_dark`, `color`, `picture` and `hidden`. Options it doesn't name come after |
-| `columns`             | How many beside each other. Default: as many as fit, in even rows                                                                                                             |
-| `selected_tap_action` | A dashboard action for a tap on the option that's already picked. Default: nothing                                                                                            |
-| `slats`, `parts`      | Only for `picture`, as in the blinds card. Without `parts`, every cover in a picture turns slats                                                                              |
+| Option                | Does                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`              | A `select` or `input_select`                                                                                                                                                       |
+| `name`                | Shown above the options. Default: the entity's name                                                                                                                                |
+| `options`             | The order to show them in. Each has an `option`, and optionally a `label`, `icon`, `image`, `dark_mode_image`, `color`, `picture` and `hidden`. Options it doesn't name come after |
+| `columns`             | How many beside each other. Default: as many as fit, in even rows                                                                                                                  |
+| `selected_tap_action` | A dashboard action for a tap on the option that's already picked. Default: nothing                                                                                                 |
+| `slats`, `parts`      | Only for `picture`, as in the blinds card. Without `parts`, every cover in a picture turns slats                                                                                   |
 
 An option's `picture` lists where each cover goes, and the card draws the blind like that:
 
