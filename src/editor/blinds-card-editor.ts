@@ -7,7 +7,7 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { BlindsCardConfig } from "../cards/blinds-card";
 import type { SelectConfig } from "../controls/options";
-import { configChanged, type HomeAssistant } from "../ha/types";
+import { configChanged, hasFixedRows, type HomeAssistant } from "../ha/types";
 import type { PartConfig } from "../parts";
 import { withFirstSlide, withValue } from "./config";
 import "./parts-editor";
@@ -80,7 +80,8 @@ export class BlindsCardEditor extends LitElement {
           hass,
           setting ?? { entity: "" },
           [{ ...listField, required: Boolean(setting) }],
-          changeSetting
+          changeSetting,
+          { fixed: hasFixedRows(config) }
         )}
         ${
           setting

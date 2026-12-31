@@ -37,6 +37,19 @@ export const words = {
   pictureSize: "Size of the pictures",
   pictureSizes: { small: "Small", medium: "Medium", large: "Large" },
 
+  openClose: "Open and close",
+  alwaysOpen: "Always open",
+  opens: { inline: "Opens in place", dialog: "Opens over the page" },
+  expandable: "Can be closed",
+  expandableHint: "Closed, it shows only the picked option.",
+  closeOnSelect: "Close after picking",
+  expanded: "Start open",
+  collapsedCount: "Also shown when closed",
+  collapsedDefault: "Only the picked one",
+  allShown: "Every option is shown when closed, so there's nothing to open.",
+  tooLow:
+    "The card has a fixed height. If there's no room to open in place, it opens over the page.",
+
   selectName: "Title",
   columns: "Options in a row",
   columnsDefault: "As many as fit",

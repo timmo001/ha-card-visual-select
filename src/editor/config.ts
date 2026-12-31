@@ -66,6 +66,11 @@ export const LOOK = {
   show_label: true,
   show_picture: true,
   picture_size: "medium",
+  expandable: false,
+  expand_mode: "inline",
+  close_on_select: true,
+  expanded: false,
+  collapsed_count: 0,
 } as const satisfies Partial<SelectConfig>;
 
 /**
@@ -84,6 +89,11 @@ export const withLook = <Config extends SelectConfig>(
     "show_label",
     "show_picture",
     "picture_size",
+    "expandable",
+    "expand_mode",
+    "close_on_select",
+    "expanded",
+    "collapsed_count",
   ] as const) {
     if (after[key] !== before[key] && after[key] === LOOK[key]) {
       result = withValue(result, key, undefined);

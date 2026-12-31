@@ -172,3 +172,26 @@ describe("the look of a select", () => {
     });
   });
 });
+
+it("saves how a select opens, and gives the config back", () => {
+  const written = { entity: "select.scene", options: [{ option: "Film" }] };
+
+  const steps = [
+    { expandable: true },
+    { expand_mode: "dialog" },
+    { close_on_select: false },
+    { collapsed_count: 3 },
+    { collapsed_count: undefined },
+    { close_on_select: true },
+    { expand_mode: "inline" },
+    { expandable: false },
+  ] as const;
+
+  let config: SelectConfig = written;
+
+  for (const step of steps) {
+    config = withLook(config, { ...config, ...step });
+  }
+
+  expect(JSON.stringify(config)).toBe(JSON.stringify(written));
+});

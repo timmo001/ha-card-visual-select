@@ -6,7 +6,8 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 
 - `src/visual-cards.ts`: the entry point
 - `src/cards/`: the two cards
-- `src/controls/options.ts`: the radio group both cards use
+- `src/controls/options.ts`: the radio group both cards use, with its opening and closing
+- `src/controls/rest.ts`: the time after opening or closing in which no press counts
 - `src/controls/swipe.ts`: the row of options that scrolls sideways
 - `src/controls/slider.ts`: the slider behind every control, with the rules for touch
 - `src/controls/settle.ts`: what was asked for, until Home Assistant catches up

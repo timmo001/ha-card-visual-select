@@ -79,9 +79,16 @@ options:
 | `picture_size`        | `small`, `medium` (default) or `large`. Chips are always small                                                                                                                     |
 | `color`               | The color of the picked option: a Home Assistant color name or any CSS color. An option's own `color` comes first                                                                  |
 | `selected_tap_action` | A dashboard action for a tap on the option that's already picked. Default: nothing                                                                                                 |
+| `expandable`          | `true` closes it to the picked option. A tap opens it, and a pick closes it again                                                                                                  |
+| `expand_mode`         | `inline` (default) opens in place, and the cards below move down. `dialog` opens over the page. In a card too low to open in place, it opens over the page as well                 |
+| `collapsed_count`     | How many of the first options stay when it's closed, beside a box that opens the rest. Default: 0, only the picked one                                                             |
+| `close_on_select`     | `false` keeps it open after a pick                                                                                                                                                 |
+| `expanded`            | `true` starts open when the page loads, in place only                                                                                                                              |
 | `slats`, `parts`      | Only for `picture`, as in the blinds card. Without `parts`, every cover in a picture turns slats                                                                                   |
 
 A `row` starts at the picked option. Swipe it, drag it with the mouse or use the arrow keys: only a tap, a click, Enter or Space picks.
+
+For 0.4 seconds after it opens or closes, no press counts anywhere on the page, as other things are under the finger then.
 
 An option's `picture` lists where each cover goes, and the card draws the blind like that:
 

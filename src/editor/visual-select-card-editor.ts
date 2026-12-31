@@ -6,14 +6,14 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { VisualSelectCardConfig } from "../cards/visual-select-card";
-import { picturedParts } from "../controls/options";
-import { configChanged, type HomeAssistant } from "../ha/types";
-import type { PartConfig } from "../parts";
-import { withFirstSlide, withValue } from "./config";
+import { configChanged, hasFixedRows, type HomeAssistant } from "../ha/types";
 import type { Field } from "./form";
-import "./parts-editor";
-import { slatsChoice } from "./choices";
-import { listField, selectFields, selectOptions } from "./select-editor";
+import {
+  listField,
+  pictureCovers,
+  selectFields,
+  selectOptions,
+} from "./select-editor";
 import { editorStyles } from "./styles";
 import { words } from "./words";
 
@@ -53,49 +53,15 @@ export class VisualSelectCardEditor extends LitElement {
       return nothing;
     }
 
-    const pictured = picturedParts(config);
-    const parts = config.parts ?? pictured;
-
     const own =
       hass.states[config.entity]?.attributes.friendly_name ?? config.entity;
 
     return html`
       <section>
-        ${selectFields(hass, config, [listField, TITLE(own)], this._change)}
+        ${selectFields(hass, config, [listField, TITLE(own)], this._change, { fixed: hasFixedRows(config) })}
       </section>
-      <section>
-        <h3>${words.pictureCovers}</h3>
-        <p>${words.pictureCoversHint}</p>
-        <visual-cards-parts-editor
-          .hass=${hass}
-          .parts=${parts}
-          @parts-changed=${(ev: CustomEvent<{ parts: PartConfig[] }>) => {
-            const changed = ev.detail.parts;
-
-            // Left out, the covers come from the pictures again
-            this._change(
-              withValue(
-                withFirstSlide(config, parts, changed),
-                "parts",
-                changed.length || pictured.length ? changed : undefined
-              )
-            );
-          }}
-        ></visual-cards-parts-editor>
-        ${
-          parts.length
-            ? slatsChoice(config.slats, (slats) =>
-                this._change(withValue(config, "slats", slats))
-              )
-            : nothing
-        }
-      </section>
-      ${selectOptions(
-        hass,
-        config,
-        { parts, slats: config.slats },
-        this._change
-      )}
+      ${pictureCovers(hass, config, this._change)}
+      ${selectOptions(hass, config, config, this._change)}
     `;
   }
 

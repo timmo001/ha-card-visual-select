@@ -4,21 +4,32 @@
  *
  * @module
  */
-import { mdiViewGridOutline } from "@mdi/js";
+import { mdiUnfoldMoreHorizontal, mdiViewGridOutline } from "@mdi/js";
 import { html, nothing } from "lit";
 import {
+  canOpen,
+  expandMode,
   hasPicture,
   lookOf,
+  orderedOptions,
+  picturedParts,
   type OptionConfig,
   type SelectConfig,
 } from "../controls/options";
 import type { HomeAssistant } from "../ha/types";
 import type { PartConfig, Slats } from "../parts";
-import { wordChoice } from "./choices";
-import { LOOK, withLook, withOptions } from "./config";
+import { slatsChoice, wordChoice } from "./choices";
+import {
+  LOOK,
+  withFirstSlide,
+  withLook,
+  withOptions,
+  withValue,
+} from "./config";
 import { form, type Field } from "./form";
 import "./options-editor";
 import "./panel";
+import "./parts-editor";
 import { words } from "./words";
 
 export const listField: Field<SelectConfig> = {
@@ -71,6 +82,37 @@ const SELECTED_TAP: Field<SelectConfig> = {
   selector: { ui_action: { default_action: "none" } },
 };
 
+const EXPANDABLE: Field<SelectConfig> = {
+  name: "expandable",
+  label: words.expandable,
+  selector: { boolean: {} },
+};
+
+const CLOSE_ON_SELECT: Field<SelectConfig> = {
+  name: "close_on_select",
+  label: words.closeOnSelect,
+  selector: { boolean: {} },
+};
+
+const EXPANDED: Field<SelectConfig> = {
+  name: "expanded",
+  label: words.expanded,
+  selector: { boolean: {} },
+};
+
+const COLLAPSED_COUNT: Field<SelectConfig> = {
+  name: "collapsed_count",
+  label: words.collapsedCount,
+  default: words.collapsedDefault,
+  selector: { number: { mode: "box", min: 0, max: 50 } },
+};
+
+/** Where the select is shown. */
+export interface Place {
+  /** In a card that can't grow. */
+  fixed?: boolean;
+}
+
 /** Only the fields that change something as the select is shown now. */
 const lookFields = (config: SelectConfig): Field<SelectConfig>[] => {
   const { layout, pictures } = lookOf(config);
@@ -90,7 +132,6 @@ const lookPanel = <Config extends SelectConfig>(
   change: (config: Config) => void
 ) => {
   const { layout } = lookOf(config);
-  const changed = (after: Config) => change(withLook(config, after));
 
   return html`<visual-cards-panel
     .header=${words.layout}
@@ -102,9 +143,71 @@ const lookPanel = <Config extends SelectConfig>(
       words.ways,
       ["grid", "row", "list", "chips"],
       layout,
-      (way) => changed({ ...config, layout: way })
+      (way) => change({ ...config, layout: way })
     )}
-    ${form<Config>(hass, config, lookFields(config), changed, LOOK)}
+    ${form<Config>(hass, config, lookFields(config), change, LOOK)}
+  </visual-cards-panel>`;
+};
+
+const openPanel = <Config extends SelectConfig>(
+  hass: HomeAssistant,
+  config: Config,
+  change: (config: Config) => void,
+  { fixed }: Place
+) => {
+  const mode = expandMode(config);
+  const { expandable, collapsed_count } = config;
+
+  const count = orderedOptions(
+    config.options,
+    hass.states[config.entity]?.attributes.options
+  ).length;
+
+  const note =
+    count && !canOpen(config, count)
+      ? words.allShown
+      : fixed && mode === "inline"
+        ? words.tooLow
+        : undefined;
+
+  return html`<visual-cards-panel
+    .header=${words.openClose}
+    .icon=${mdiUnfoldMoreHorizontal}
+    .summary=${expandable ? words.opens[mode] : words.alwaysOpen}
+  >
+    ${form<Config>(
+      hass,
+      config,
+      [
+        {
+          ...EXPANDABLE,
+          helper:
+            expandable && collapsed_count ? undefined : words.expandableHint,
+        },
+      ],
+      change,
+      LOOK
+    )}
+    ${
+      expandable
+        ? html`${wordChoice(
+            words.openClose,
+            words.opens,
+            ["inline", "dialog"],
+            mode,
+            (way) => change({ ...config, expand_mode: way })
+          )}
+          ${form<Config>(
+            hass,
+            config,
+            [CLOSE_ON_SELECT, ...(mode === "inline" ? [EXPANDED] : [])],
+            change,
+            LOOK
+          )}
+          ${form<Config>(hass, config, [COLLAPSED_COUNT], change)}
+          ${note ? html`<p>${note}</p>` : nothing}`
+        : nothing
+    }
   </visual-cards-panel>`;
 };
 
@@ -116,23 +219,65 @@ export const selectFields = <Config extends SelectConfig>(
   hass: HomeAssistant,
   config: Config,
   first: Field<Config>[],
-  change: (config: Config) => void
-) =>
-  html`${form<Config>(hass, config, first, change)}
+  change: (config: Config) => void,
+  place: Place = {}
+) => {
+  const changed = (after: Config) => change(withLook(config, after));
+
+  return html`${first.length ? form<Config>(hass, config, first, change) : nothing}
   ${
     config.entity
-      ? html`${lookPanel(hass, config, change)}
+      ? html`${lookPanel(hass, config, changed)}
+        ${openPanel(hass, config, changed, place)}
         ${form<Config>(hass, config, [SELECTED_TAP], change)}`
       : nothing
   }`;
+};
+
+/** The covers the pictures draw, for a select without blinds around it. */
+export const pictureCovers = <
+  Config extends SelectConfig & { parts?: PartConfig[]; slats?: Slats },
+>(
+  hass: HomeAssistant,
+  config: Config,
+  change: (config: Config) => void
+) => {
+  const pictured = picturedParts(config);
+  const parts = config.parts ?? pictured;
+
+  return html`<section>
+    <h3>${words.pictureCovers}</h3>
+    <p>${words.pictureCoversHint}</p>
+    <visual-cards-parts-editor
+      .hass=${hass}
+      .parts=${parts}
+      @parts-changed=${(ev: CustomEvent<{ parts: PartConfig[] }>) => {
+        const changed = ev.detail.parts;
+
+        // Left out, the covers come from the pictures again
+        change(
+          withValue<Config, "parts">(
+            withFirstSlide(config, parts, changed),
+            "parts",
+            changed.length || pictured.length ? changed : undefined
+          )
+        );
+      }}
+    ></visual-cards-parts-editor>
+    ${
+      parts.length
+        ? slatsChoice(config.slats, (slats) =>
+            change(withValue<Config, "slats">(config, "slats", slats))
+          )
+        : nothing
+    }
+  </section>`;
+};
 
 export const selectOptions = <Config extends SelectConfig>(
   hass: HomeAssistant,
   config: Config,
-  drawn: {
-    parts: PartConfig[];
-    slats?: Slats;
-  },
+  drawn: { parts?: PartConfig[]; slats?: Slats },
   change: (config: Config) => void
 ) =>
   html`<section>
@@ -141,7 +286,7 @@ export const selectOptions = <Config extends SelectConfig>(
       .hass=${hass}
       .entity=${config.entity}
       .options=${config.options}
-      .parts=${drawn.parts}
+      .parts=${drawn.parts ?? picturedParts(config)}
       .slats=${drawn.slats ?? "horizontal"}
       @options-changed=${(ev: CustomEvent<{ options: OptionConfig[] }>) =>
         change(withOptions(config, ev.detail.options))}

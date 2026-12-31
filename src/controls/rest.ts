@@ -1,0 +1,89 @@
+/**
+ * Just after something opens or closes, other things are under the finger than
+ * a moment ago, also on the cards below. No press counts then, anywhere on the
+ * page. Scrolling still works.
+ *
+ * @module
+ */
+
+/** How long, in milliseconds. */
+export const REST = 400;
+
+const PRESSES = [
+  "pointerdown",
+  "pointerup",
+  "mousedown",
+  "mouseup",
+  "touchstart",
+  "touchend",
+  "click",
+  "keydown",
+] as const;
+
+let since = -REST;
+
+/** The press going on started too early, so all of it is ignored. */
+let ignored = false;
+
+const stop = (ev: Event) => {
+  ev.stopImmediatePropagation();
+
+  // Links and switches act on the click itself, and mousedown moves the focus.
+  // Touches keep scrolling the page
+  if (["click", "keydown", "mousedown"].includes(ev.type)) {
+    ev.preventDefault();
+  }
+};
+
+const watch = (ev: Event) => {
+  // When it was pressed: on a slow device it's handled long after
+  const early = ev.timeStamp - since < REST;
+
+  if (ev instanceof KeyboardEvent) {
+    if (early && (ev.key === "Enter" || ev.key === " ")) {
+      stop(ev);
+    }
+
+    return;
+  }
+
+  if (ev.type === "pointerdown") {
+    ignored = early;
+
+    if (!early) {
+      for (const type of PRESSES) {
+        window.removeEventListener(type, watch, true);
+      }
+
+      return;
+    }
+  }
+
+  // A click without a pointer comes from the keyboard or a script
+  const pressed =
+    !(ev instanceof MouseEvent) || ev.type !== "click" || ev.detail;
+
+  // The end of a press from before belongs to whoever saw it start
+  if ((ignored && pressed) || (early && ev.type === "click")) {
+    stop(ev);
+  }
+};
+
+/** Starts the time in which no press counts. */
+export const restPresses = () => {
+  const from = performance.now();
+  since = from;
+
+  // Nobody has seen anything until it's painted, which can take a while
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (since === from) {
+        since = performance.now();
+      }
+    })
+  );
+
+  for (const type of PRESSES) {
+    window.addEventListener(type, watch, true);
+  }
+};

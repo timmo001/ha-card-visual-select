@@ -20,6 +20,7 @@ export interface HomeAssistant {
     target?: HassServiceTarget
   ): Promise<object>;
   formatEntityState(stateObj: HassEntity, state?: string): string;
+  localize?(key: string): string;
   themes?: { darkMode?: boolean };
   entities?: Record<string, RegistryEntry | undefined>;
   devices?: Record<string, { area_id?: string | null } | undefined>;
@@ -32,7 +33,12 @@ interface RegistryEntry {
 
 export interface LovelaceCardConfig {
   type: string;
+  grid_options?: LovelaceGridOptions;
 }
+
+/** Set by the person, in a view with sections: the card can't grow then. */
+export const hasFixedRows = ({ grid_options }: LovelaceCardConfig) =>
+  grid_options?.rows !== undefined && grid_options.rows !== "auto";
 
 export interface LovelaceGridOptions {
   columns?: number | "full";
@@ -94,6 +100,18 @@ export const inCardPicker = (card: HTMLElement) => {
   return (
     root instanceof ShadowRoot && root.host.localName === "hui-card-picker"
   );
+};
+
+/** Every element around this one, also outside its shadow root. */
+export const around = (element: Element): Element[] => {
+  const root = element.getRootNode();
+
+  const parent =
+    element.assignedSlot ??
+    element.parentElement ??
+    (root instanceof ShadowRoot ? root.host : undefined);
+
+  return parent ? [parent, ...around(parent)] : [];
 };
 
 export const openMoreInfo = (target: HTMLElement, entityId: string) =>

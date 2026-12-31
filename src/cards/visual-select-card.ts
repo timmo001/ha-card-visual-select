@@ -89,10 +89,19 @@ export class VisualSelectCard extends LitElement {
     const title =
       name ?? this.hass.states[entity]?.attributes.friendly_name ?? entity;
 
+    const expandable = this._config.expandable === true;
+
+    const button = html`<button
+      type="button"
+      class="name"
+      slot=${expandable ? "title" : nothing}
+      @click=${this._moreInfo}
+    >
+      ${title}
+    </button>`;
+
     return html`<ha-card ?inert=${this.preview}>
-      <button type="button" class="name" @click=${this._moreInfo}>
-        ${title}
-      </button>
+      ${expandable ? nothing : button}
       <visual-cards-options
         .hass=${this.hass}
         .config=${this._config}
@@ -100,7 +109,9 @@ export class VisualSelectCard extends LitElement {
         .slats=${this._config.slats ?? "horizontal"}
         .label=${title}
         .preview=${this.preview}
-      ></visual-cards-options>
+        .titled=${expandable}
+        >${expandable ? button : nothing}</visual-cards-options
+      >
     </ha-card>`;
   }
 

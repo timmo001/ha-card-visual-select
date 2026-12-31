@@ -1,10 +1,19 @@
 /**
  * The options of a select as boxes with pictures: one radio group, used by
- * both cards.
+ * both cards. It can close to the picked option, and then opens in place or
+ * over the page.
  *
  * @module
  */
-import { css, html, LitElement, nothing, type PropertyValues } from "lit";
+import { mdiChevronDown, mdiChevronUp, mdiClose } from "@mdi/js";
+import {
+  css,
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import {
   customElement,
   property,
@@ -15,8 +24,14 @@ import {
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { settingPicture } from "../drawing/picture";
-import { runAction, type ActionConfig, type HomeAssistant } from "../ha/types";
+import {
+  around,
+  runAction,
+  type ActionConfig,
+  type HomeAssistant,
+} from "../ha/types";
 import { isAvailable, type PartConfig, type Slats } from "../parts";
+import { restPresses } from "./rest";
 import { PendingPick } from "./settle";
 import { fadeRow, showInRow, Swipe } from "./swipe";
 
@@ -35,6 +50,8 @@ export type SelectLayout = "grid" | "row" | "list" | "chips";
 
 export type PictureSize = "small" | "medium" | "large";
 
+export type ExpandMode = "inline" | "dialog";
+
 export interface SelectConfig {
   entity: string;
   options?: OptionConfig[];
@@ -47,6 +64,14 @@ export interface SelectConfig {
   /** Of the picked option. An option's own color wins. */
   color?: string;
   selected_tap_action?: ActionConfig;
+  /** Closes to the picked option. */
+  expandable?: boolean;
+  expand_mode?: ExpandMode;
+  close_on_select?: boolean;
+  /** Starts open, in place. */
+  expanded?: boolean;
+  /** How many of the first options stay when it's closed. */
+  collapsed_count?: number;
 }
 
 /** The narrowest an option gets, by the size of its picture. */
@@ -54,11 +79,12 @@ const LEAST_WIDTH = { small: 76, medium: 76, large: 98 };
 const LEAST_LIST_WIDTH = { small: 150, medium: 160, large: 178 };
 const GAP = 8;
 
+export const isSelect = (entity: string | undefined) =>
+  /^(input_)?select\./.test(entity ?? "");
+
 /** Throws what the dashboard shows in place of the card. */
 export const checkSelect = (config: Partial<SelectConfig> | undefined) => {
-  const domain = config?.entity?.split(".")[0];
-
-  if (domain !== "select" && domain !== "input_select") {
+  if (!isSelect(config?.entity)) {
     throw new Error("Set entity to a select or input_select");
   }
 
@@ -91,23 +117,36 @@ interface Look {
 }
 
 /** How a select is shown, with the defaults filled in. */
-export const lookOf = ({
-  layout,
-  show_label,
-  show_picture,
-  picture_size,
-}: SelectConfig): Look => ({
-  layout:
-    layout === "row" || layout === "list" || layout === "chips"
-      ? layout
-      : "grid",
-  labels: show_label !== false,
-  pictures: show_picture !== false,
-  size:
-    picture_size === "small" || picture_size === "large"
-      ? picture_size
-      : "medium",
-});
+export const lookOf = (config: SelectConfig): Look => {
+  const { layout, show_label, show_picture, picture_size } = config;
+
+  return {
+    layout:
+      layout === "grid" ||
+      layout === "row" ||
+      layout === "list" ||
+      layout === "chips"
+        ? layout
+        : "grid",
+    labels: show_label !== false,
+    pictures: show_picture !== false,
+    size:
+      picture_size === "small" || picture_size === "large"
+        ? picture_size
+        : "medium",
+  };
+};
+
+export const expandMode = ({ expand_mode }: SelectConfig): ExpandMode =>
+  expand_mode === "dialog" ? "dialog" : "inline";
+
+/** The first options that stay when it's closed. */
+const firstCount = ({ collapsed_count }: SelectConfig) =>
+  Math.max(0, Math.floor(Number(collapsed_count) || 0));
+
+/** With all of its options there when it's closed, nothing is left to open. */
+export const canOpen = (config: SelectConfig, count: number) =>
+  config.expandable === true && firstCount(config) < count;
 
 /** The covers in the pictures, which turn slats unless the config says so. */
 export const picturedParts = (config: SelectConfig): PartConfig[] =>
@@ -126,12 +165,13 @@ export const picturedParts = (config: SelectConfig): PartConfig[] =>
 const columnRules = (
   count: number,
   { layout, labels, pictures, size }: Look,
-  most?: number
+  most?: number,
+  group = ".group"
 ) => {
   const list = layout === "list";
 
   if (most && !list) {
-    return `.group { --columns: ${Math.max(1, Math.min(count, most))} }`;
+    return `${group} { --columns: ${Math.max(1, Math.min(count, most))} }`;
   }
 
   const widths = list && labels ? LEAST_LIST_WIDTH : LEAST_WIDTH;
@@ -143,13 +183,26 @@ const columnRules = (
     const columns = most ? fit : Math.ceil(count / Math.ceil(count / fit));
 
     return `@container (min-width: ${width}px) {
-      .group { --columns: ${columns} }
+      ${group} { --columns: ${columns} }
     }`;
   }).join("\n");
 };
 
 const themeColor = (color: string) =>
   /^[a-z-]+$/.test(color) ? `var(--${color}-color, ${color})` : color;
+
+/** Home Assistant's own tile is up to 2 px too high for its rows. */
+const ROUNDING = 4;
+
+const inside = (root: ParentNode, selector: string) =>
+  [...root.querySelectorAll(selector)].filter(
+    (element) => element instanceof HTMLElement
+  );
+
+const drawIcon = (path: string) =>
+  html`<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">
+    <path d=${path} />
+  </svg>`;
 
 @customElement("visual-cards-options")
 export class VisualCardsOptions extends LitElement {
@@ -166,27 +219,53 @@ export class VisualCardsOptions extends LitElement {
   /** Shown in the card editor: nothing is sent from there. */
   @property({ type: Boolean }) public preview = false;
 
-  @queryAll(".option") private _buttons!: NodeListOf<HTMLElement>;
+  /** The card's title is in the slot, and goes in one line with the arrow. */
+  @property({ type: Boolean }) public titled = false;
 
-  @query(".row") private _row!: HTMLElement | null;
+  @queryAll(".sideways") private _rows!: NodeListOf<HTMLElement>;
+
+  @query("dialog") private _dialog!: HTMLDialogElement | null;
 
   /** Where the arrow keys are: focused, not picked. */
   @state() private _focused?: string;
+
+  @state() private _open = false;
+
+  /**
+   * The size of the card around it when this didn't fit in. Until that changes
+   * it opens over the page.
+   */
+  @state() private _tooLowAt?: string;
+
+  /** Opened by a person, not by the config. */
+  private _byPerson = false;
+
+  /** Just opened or closed, by a pointer or by the keyboard. */
+  private _turned?: "pointer" | "keyboard";
+
+  private _pressedOutside = false;
 
   private _pending = new PendingPick(() => this.requestUpdate());
 
   private _swipe = new Swipe();
 
-  private _resized = new ResizeObserver(() => this._placeRow());
+  private _resized = new ResizeObserver(() => {
+    this._rows.forEach((row) => this._placeRow(row));
+    this._fit();
+  });
 
-  /** The row has been scrolled to the picked option, which it is once. */
-  private _placed = false;
+  /** The rows that were scrolled to the picked option, which happens once. */
+  private _placed = new WeakSet<HTMLElement>();
 
   public override connectedCallback(): void {
     super.connectedCallback();
 
     // Back in the page, the row starts at its first option again
     this.requestUpdate();
+
+    if (this.hasUpdated) {
+      this._start();
+    }
   }
 
   public override disconnectedCallback(): void {
@@ -194,7 +273,10 @@ export class VisualCardsOptions extends LitElement {
     this._focused = undefined;
     this._pending.clear();
     this._resized.disconnect();
-    this._placed = false;
+    this._placed = new WeakSet();
+    this._open = false;
+    this._turned = undefined;
+    this._tooLowAt = undefined;
   }
 
   private get _stateObj() {
@@ -216,45 +298,174 @@ export class VisualCardsOptions extends LitElement {
     if (changed.has("hass") && this._stateObj) {
       this._pending.stateChanged(this._stateObj.state);
     }
-  }
 
-  protected override updated(changed: PropertyValues<this>): void {
-    if (changed.has("config")) {
-      this._placed = false;
+    if (this._byPerson && !this._stateObj) {
+      // Back again, it would open by itself
+      this._open = false;
     }
 
+    if (changed.has("config")) {
+      const old = changed.get("config");
+
+      this._placed = new WeakSet();
+      this._tooLowAt = undefined;
+
+      if (
+        old?.entity !== this.config.entity ||
+        old.expandable !== this.config.expandable ||
+        old.expanded !== this.config.expanded ||
+        old.expand_mode !== this.config.expand_mode
+      ) {
+        this._start();
+      }
+    }
+  }
+
+  /** Never over the page: that only opens for a person. */
+  private _start() {
+    this._byPerson = false;
+    this._open =
+      this.config.expandable === true &&
+      this.config.expanded === true &&
+      expandMode(this.config) === "inline";
+  }
+
+  /** Over the page also when there's no room to open in place. */
+  private get _over() {
+    return expandMode(this.config) === "dialog" || this._tooLowAt !== undefined;
+  }
+
+  protected override updated(): void {
     this._resized.disconnect();
 
-    if (this._row && this.isConnected) {
-      // Which also tells its first size
-      this._resized.observe(this._row);
-    }
-  }
-
-  private _placeRow() {
-    const row = this._row;
-
-    if (!row?.clientWidth) {
+    if (!this.isConnected) {
       return;
     }
 
-    const picked = [...this._buttons].find((button) =>
-      button.classList.contains("picked")
-    );
+    // Which also tells their first size
+    this._rows.forEach((row) => this._resized.observe(row));
 
-    if (picked && !this._placed) {
-      this._placed = true;
+    if (this.config.expandable && this._open) {
+      const card = this._card;
+
+      if (card) {
+        this._resized.observe(card);
+      }
+
+      if (this._fit()) {
+        return;
+      }
+    }
+
+    if (this._dialog && !this._dialog.open) {
+      this._dialog.showModal();
+    }
+
+    if (this._turned) {
+      restPresses();
+      this._moveFocus(this._turned === "pointer");
+      this._turned = undefined;
+    }
+  }
+
+  private get _card() {
+    return around(this).find(({ localName }) => localName === "ha-card");
+  }
+
+  /**
+   * A card with a fixed height would let this spill onto the card below. Says
+   * whether it has to be drawn another way.
+   */
+  private _fit(): boolean {
+    const card = this._card;
+    const inPlace = this._open && !this._over;
+
+    if (!card?.clientHeight || !(inPlace || this._tooLowAt)) {
+      return false;
+    }
+
+    const size = `${card.clientWidth} ${card.clientHeight}`;
+
+    if (this._tooLowAt !== undefined) {
+      // Not while it's open: it would jump from over the page into it
+      if (this._tooLowAt !== size && !this._open) {
+        this._tooLowAt = undefined;
+      }
+
+      return this._tooLowAt === undefined;
+    }
+
+    if (card.scrollHeight <= card.clientHeight + ROUNDING) {
+      return false;
+    }
+
+    this._tooLowAt = size;
+
+    if (!this._byPerson) {
+      this._open = false;
+    }
+
+    return true;
+  }
+
+  private _turn(open: boolean, ev?: Event) {
+    if (this.preview || open === this._open) {
+      return;
+    }
+
+    if (open) {
+      // Perhaps there's room by now
+      this._tooLowAt = undefined;
+    }
+
+    this._open = open;
+    this._byPerson = open;
+    this._turned =
+      ev instanceof MouseEvent && ev.detail ? "pointer" : "keyboard";
+  }
+
+  /** To the picked option, or back to what opened it. */
+  private _moveFocus(byPointer: boolean) {
+    const find = (selector: string) => inside(this.renderRoot, selector)[0];
+
+    if (!this._open) {
+      find(".opener")?.focus();
+
+      return;
+    }
+
+    const target =
+      find(".opened .picked") ??
+      find('.opened [role="radio"][tabindex="0"]:not(:disabled)') ??
+      find(".closer");
+
+    // A finger is on the page: only what opens over it may scroll
+    target?.focus({ preventScroll: byPointer && !this._dialog });
+
+    const row = target?.closest(".sideways");
+
+    if (row instanceof HTMLElement) {
+      this._placeRow(row);
+    }
+  }
+
+  private _placeRow(row: HTMLElement) {
+    if (!row.clientWidth) {
+      return;
+    }
+
+    const picked = inside(row, ".picked")[0];
+
+    if (picked && !this._placed.has(row)) {
+      this._placed.add(row);
       showInRow(row, picked);
     }
 
     fadeRow(row);
   }
 
-  private _scrolled = () => {
-    if (this._row) {
-      fadeRow(this._row);
-    }
-  };
+  private _scrolled = (ev: Event & { currentTarget: HTMLElement }) =>
+    fadeRow(ev.currentTarget);
 
   protected override render() {
     const stateObj = this._stateObj;
@@ -268,37 +479,221 @@ export class VisualCardsOptions extends LitElement {
           available.length ? available : configured?.map(({ option }) => option)
         );
 
+    const title = this.titled ? html`<slot name="title"></slot>` : nothing;
+
     if (!stateObj || !options.length) {
-      return html`<div class="empty">
-        ${stateObj ? this.hass.formatEntityState(stateObj) : `${this.config.entity} not found`}
-      </div>`;
+      return html`${this.titled ? html`<div class="head">${title}</div>` : nothing}
+        <div class="empty">
+          ${stateObj ? this.hass.formatEntityState(stateObj) : `${this.config.entity} not found`}
+        </div>`;
     }
 
-    const disabled = !isAvailable(stateObj);
+    const picked = isAvailable(stateObj)
+      ? (this._pending.option ?? stateObj.state)
+      : undefined;
 
-    const picked = disabled
-      ? undefined
-      : (this._pending.option ?? stateObj.state);
+    const look = lookOf(this.config);
+
+    if (!canOpen(this.config, options.length)) {
+      const always = this._renderGroup(options, look, picked);
+
+      return this.titled
+        ? html`<div class="head">${title}</div>
+            ${always}`
+        : always;
+    }
+
+    const inPlace = this._open && !this._over;
+
+    return html`${
+      this.titled || inPlace
+        ? html`<div class="head">
+            ${this.titled ? title : html`<span class="title">${this.label}</span>`}
+            ${this._renderArrow(inPlace)}
+          </div>`
+        : nothing
+    }
+    ${
+      inPlace
+        ? html`<div class="opened">
+            ${this._renderGroup(options, look, picked)}
+          </div>`
+        : this._renderClosed(options, look, picked)
+    }
+    ${this._open && this._over ? this._renderDialog(options, look, picked) : nothing}`;
+  }
+
+  /**
+   * At the end of the title, in the same place open and closed. Closed, the
+   * row below it says the same to a screen reader and the keyboard.
+   */
+  private _renderArrow(open: boolean) {
+    return open
+      ? html`<button
+          type="button"
+          class="arrow-button closer"
+          aria-expanded="true"
+          aria-label=${this.label}
+          @click=${this._close}
+          @keydown=${this._leave}
+        >
+          ${drawIcon(mdiChevronUp)}
+        </button>`
+      : html`<button
+          type="button"
+          class="arrow-button"
+          tabindex="-1"
+          aria-hidden="true"
+          @click=${this._show}
+        >
+          ${drawIcon(mdiChevronDown)}
+        </button>`;
+  }
+
+  /** Alone, or as the last box after the first few options. */
+  private _renderClosed(
+    options: OptionConfig[],
+    look: Look,
+    picked: string | undefined
+  ) {
+    const count = firstCount(this.config);
+    const first = options.slice(0, count);
+    const alone = !count;
+
+    const elsewhere = first.some(({ option }) => option === picked);
+
+    const known =
+      options.find(({ option }) => option === picked) ??
+      this.config.options?.find(({ option }) => option === picked);
+
+    // Also "Unknown" and "Unavailable", in Home Assistant's words
+    const config =
+      known ?? (picked === undefined ? undefined : { option: picked });
+
+    const name =
+      (config
+        ? this._name(config)
+        : this.hass.formatEntityState(this._stateObj)) || "Nothing picked";
+
+    const more = `${options.length - count} more`;
+    const shown = alone || !elsewhere;
+    const pictured = config && look.pictures && hasPicture(config);
+    const labelled = look.labels || !pictured;
+
+    const opener = html`<button
+      type="button"
+      class=${classMap({ option: true, opener: true, picked: shown && Boolean(known), more: !alone })}
+      style=${shown && config?.color ? styleMap({ "--option-color": themeColor(config.color) }) : nothing}
+      aria-expanded=${this._open}
+      aria-haspopup=${this._over ? "dialog" : nothing}
+      aria-label=${`${this.label}: ${shown ? name : more}`}
+      @click=${this._show}
+      @keydown=${this._once}
+    >
+      ${
+        shown
+          ? html`${pictured ? this._renderPicture(config) : nothing}
+            ${labelled ? html`<span class="label" data-text=${name}>${name}</span>` : nothing}`
+          : html`${drawIcon(mdiChevronDown)}<span class="label">${more}</span>`
+      }
+      ${(alone && !this.titled) || (!alone && shown) ? drawIcon(mdiChevronDown) : nothing}
+    </button>`;
+
+    return alone
+      ? html`<div
+          class=${`group list closed ${look.size} ${labelled ? "" : "unnamed"}`}
+          style=${this._groupStyle}
+        >
+          ${opener}
+        </div>`
+      : this._renderGroup(first, look, picked, opener);
+  }
+
+  private _renderDialog(
+    options: OptionConfig[],
+    look: Look,
+    picked: string | undefined
+  ) {
+    return html`<dialog
+      class="opened"
+      aria-label=${this.label}
+      @cancel=${this._close}
+      @close=${this._close}
+      @pointerdown=${(ev: Event) => {
+        this._pressedOutside = ev.target === ev.currentTarget;
+      }}
+      @click=${(ev: Event) => {
+        if (this._pressedOutside && ev.target === ev.currentTarget) {
+          this._close(ev);
+        }
+      }}
+    >
+      <div class="bar">
+        <button
+          type="button"
+          class="arrow-button closer"
+          aria-label=${this.hass.localize?.("ui.common.close") || "Close"}
+          @click=${this._close}
+          @keydown=${this._once}
+        >
+          ${drawIcon(mdiClose)}
+        </button>
+        <h2>${this.label}</h2>
+      </div>
+      <div class="body">
+        <div class="room">${this._renderGroup(options, look, picked)}</div>
+      </div>
+    </dialog>`;
+  }
+
+  private get _groupStyle() {
+    const { color } = this.config;
+
+    return color ? styleMap({ "--option-color": themeColor(color) }) : nothing;
+  }
+
+  /** `opener` comes after the options, in the same rows, but isn't one. */
+  private _renderGroup(
+    options: OptionConfig[],
+    look: Look,
+    picked: string | undefined,
+    opener?: TemplateResult
+  ) {
+    const disabled = !isAvailable(this._stateObj);
 
     const reachable =
       [this._focused, picked].find((name) =>
         options.some(({ option }) => option === name)
       ) ?? options[0].option;
 
-    const { color, columns } = this.config;
-    const look = lookOf(this.config);
+    const boxes = options.map((option) =>
+      this._renderOption(
+        option,
+        look,
+        option.option === picked,
+        option.option === reachable,
+        disabled
+      )
+    );
+
     const row = look.layout === "row";
+    const role = opener ? nothing : "radiogroup";
 
     return html`<style>
-        ${columnRules(options.length, look, columns)}
+        ${columnRules(
+          options.length + (opener ? 1 : 0),
+          look,
+          this.config.columns,
+          opener ? ".group.first" : undefined
+        )}
       </style>
       <div
-        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"}`}
-        style=${color ? styleMap({ "--option-color": themeColor(color) }) : nothing}
+        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${opener ? "first" : ""} ${this.config.expandable ? "steady" : ""}`}
+        style=${this._groupStyle}
         tabindex=${row ? -1 : nothing}
-        role="radiogroup"
-        aria-label=${this.label}
-        aria-disabled=${disabled}
+        role=${role}
+        aria-label=${opener ? nothing : this.label}
+        aria-disabled=${opener ? nothing : disabled}
         @keydown=${this._keyDown}
         @focusin=${this._focusIn}
         @focusout=${this._focusOut}
@@ -310,16 +705,31 @@ export class VisualCardsOptions extends LitElement {
         @click=${row ? this._swipe.click : nothing}
         @dragstart=${row ? this._noDrag : nothing}
       >
-        ${options.map((option) =>
-          this._renderOption(
-            option,
-            look,
-            option.option === picked,
-            option.option === reachable,
-            disabled
-          )
-        )}
+        ${
+          opener
+            ? html`<div
+                  class="radios"
+                  role="radiogroup"
+                  aria-label=${this.label}
+                  aria-disabled=${disabled}
+                >
+                  ${boxes}
+                </div>
+                ${opener}`
+            : boxes
+        }
       </div>`;
+  }
+
+  private _name(config: OptionConfig) {
+    const stateObj = this._stateObj;
+
+    return (
+      config.label ??
+      (stateObj
+        ? this.hass.formatEntityState(stateObj, config.option)
+        : config.option)
+    );
   }
 
   private _renderOption(
@@ -329,14 +739,7 @@ export class VisualCardsOptions extends LitElement {
     reachable: boolean,
     disabled: boolean
   ) {
-    const stateObj = this._stateObj;
-
-    const label =
-      config.label ??
-      (stateObj
-        ? this.hass.formatEntityState(stateObj, config.option)
-        : config.option);
-
+    const label = this._name(config);
     const pictured = look.pictures && hasPicture(config);
     const labelled = look.labels || !pictured;
 
@@ -353,7 +756,7 @@ export class VisualCardsOptions extends LitElement {
       @click=${this._click}
     >
       ${pictured ? this._renderPicture(config) : nothing}
-      ${labelled ? html`<span class="label">${label}</span>` : nothing}
+      ${labelled ? html`<span class="label" data-text=${label}>${label}</span>` : nothing}
     </button>`;
   }
 
@@ -379,6 +782,28 @@ export class VisualCardsOptions extends LitElement {
   /** An image would be dragged in place of the row. */
   private _noDrag = (ev: Event) => ev.preventDefault();
 
+  private _show = (ev: Event) => this._turn(true, ev);
+
+  private _close = (ev: Event) => this._turn(false, ev);
+
+  /** Held down, Enter clicks again and again. */
+  private _once = (ev: KeyboardEvent) => {
+    if (ev.key === "Enter" && ev.repeat) {
+      ev.preventDefault();
+    }
+  };
+
+  /** Escape closes what's open in place, as the browser does over the page. */
+  private _leave = (ev: KeyboardEvent) => {
+    this._once(ev);
+
+    if (ev.key === "Escape" && this._open && !this._over) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this._close(ev);
+    }
+  };
+
   private _click = (ev: Event & { currentTarget: HTMLElement }) => {
     const { option } = ev.currentTarget.dataset;
 
@@ -392,6 +817,10 @@ export class VisualCardsOptions extends LitElement {
       } else if (this.config.selected_tap_action) {
         this._pending.pressed(option);
         runAction(this, this.config.entity, this.config.selected_tap_action);
+      }
+
+      if (this.config.close_on_select !== false) {
+        this._close(ev);
       }
     }
   };
@@ -408,13 +837,10 @@ export class VisualCardsOptions extends LitElement {
    * The arrow keys only move the focus: an option can move motors, so it takes
    * Space or Enter, which click the button.
    */
-  private _keyDown = (ev: KeyboardEvent & { target: HTMLElement }) => {
-    // Held down, Enter clicks again and again
-    if (ev.key === "Enter" && ev.repeat) {
-      ev.preventDefault();
-
-      return;
-    }
+  private _keyDown = (
+    ev: KeyboardEvent & { target: HTMLElement; currentTarget: HTMLElement }
+  ) => {
+    this._leave(ev);
 
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
       ev.key
@@ -424,16 +850,22 @@ export class VisualCardsOptions extends LitElement {
       return;
     }
 
+    const group = ev.currentTarget;
+    const buttons = inside(group, '[role="radio"]');
+    const at = buttons.indexOf(ev.target);
+
     ev.preventDefault();
 
-    const buttons = [...this._buttons];
+    // The box that opens the rest is no option
+    if (at === -1) {
+      return;
+    }
 
-    const at = buttons.indexOf(ev.target);
     const next = buttons[(at + step + buttons.length) % buttons.length];
     next.focus();
 
-    if (this._row) {
-      showInRow(this._row, next);
+    if (group.classList.contains("sideways")) {
+      showInRow(group, next);
     }
   };
 
@@ -570,7 +1002,7 @@ export class VisualCardsOptions extends LitElement {
     }
 
     /* One line that scrolls sideways, with room for the focus ring */
-    .row {
+    .sideways {
       --fade-left: 0px;
       --fade-right: 0px;
       display: flex;
@@ -590,10 +1022,10 @@ export class VisualCardsOptions extends LitElement {
         transparent
       );
     }
-    .row.more-left {
+    .sideways.more-left {
       --fade-left: min(36px, 12%);
     }
-    .row.more-right {
+    .sideways.more-right {
       --fade-right: min(36px, 12%);
     }
     .row .option {
@@ -702,6 +1134,157 @@ export class VisualCardsOptions extends LitElement {
       }
     }
 
+    /* A bold name is as wide as before it was picked: nothing beside it moves */
+    .steady .label::after {
+      content: attr(data-text);
+      display: block;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      font-weight: var(--ha-font-weight-medium, 500);
+    }
+
+    /* The title or the name, with the arrow at its end */
+    .head,
+    .bar {
+      display: flex;
+      align-items: center;
+    }
+    .head {
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .title,
+    ::slotted([slot="title"]) {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .title {
+      padding: 2px;
+      font-size: var(--ha-font-size-m, 14px);
+      font-weight: var(--ha-font-weight-medium, 500);
+      line-height: 20px;
+    }
+    .sign {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      fill: currentColor;
+    }
+    .arrow-button {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: var(--ha-border-radius-md, 8px);
+      background: none;
+      color: var(--secondary-text-color);
+      cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .arrow-button:focus-visible {
+      outline: 2px solid var(--primary-color);
+    }
+    .radios {
+      display: contents;
+    }
+
+    /* Closed: the picked one, and what opens the rest */
+    .group.closed {
+      --columns: 1;
+    }
+    .closed .label {
+      font-weight: var(--ha-font-weight-medium, 500);
+    }
+    .closed .sign {
+      margin-inline-start: auto;
+      color: var(--secondary-text-color);
+    }
+    .more:not(.picked) .label,
+    .more .sign {
+      color: var(--secondary-text-color);
+    }
+    .grid .more .label + .sign,
+    .row .more .label + .sign,
+    .list .more .label + .sign,
+    .more .picture + .sign,
+    .more ha-icon + .sign,
+    .more img + .sign {
+      position: absolute;
+      inset: 4px 4px auto auto;
+      width: 16px;
+      height: 16px;
+    }
+    .list .more .sign:first-child {
+      width: var(--picture-width);
+    }
+    @container (max-width: 149px) {
+      .closed .option {
+        flex-direction: row;
+        gap: 6px;
+        padding: 6px 8px;
+      }
+    }
+
+    /* Over the page. Its own room decides how many fit beside each other */
+    dialog {
+      box-sizing: border-box;
+      width: min(400px, 100vw - 40px);
+      max-height: calc(100dvh - 48px);
+      padding: 0;
+      overflow: hidden;
+      border: none;
+      border-radius: var(--ha-dialog-border-radius, 28px);
+      background: var(
+        --ha-dialog-surface-background,
+        var(--card-background-color, #fff)
+      );
+      color: var(--primary-text-color);
+      box-shadow: 0 8px 32px rgb(0 0 0 / 35%);
+      white-space: normal;
+      pointer-events: auto;
+    }
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    dialog::backdrop {
+      background: rgb(0 0 0 / 40%);
+    }
+    .bar {
+      flex: none;
+      gap: 12px;
+      padding: 12px 16px 4px 8px;
+    }
+    .bar .arrow-button {
+      width: 40px;
+      height: 40px;
+      color: inherit;
+    }
+    h2 {
+      min-width: 0;
+      margin: 0;
+      font-size: 20px;
+      font-weight: var(--ha-font-weight-normal, 400);
+      line-height: 28px;
+      overflow-wrap: anywhere;
+    }
+    .body {
+      min-height: 0;
+      padding: 4px 16px 16px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .room {
+      container-type: inline-size;
+    }
+
     /* For a finger, 44 px. A chip's reaches past what's drawn */
     @media (any-pointer: coarse) {
       .option,
@@ -710,8 +1293,23 @@ export class VisualCardsOptions extends LitElement {
       .bare .option {
         min-height: 44px;
       }
+      .arrow-button {
+        position: relative;
+        z-index: 1;
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -8px 0;
+      }
+      .bar .arrow-button {
+        width: 44px;
+        height: 44px;
+        margin: -2px;
+      }
+      .title {
+        padding-block: 1px;
+      }
       .chips {
-        margin-top: 4px;
+        padding-top: 4px;
       }
       .chips .option {
         min-height: 36px;
@@ -722,6 +1320,7 @@ export class VisualCardsOptions extends LitElement {
         inset: -5px 0;
       }
     }
+
     /* Here the browser takes away the tint and the color of the border */
     @media (forced-colors: active) {
       .option.picked {
@@ -732,9 +1331,13 @@ export class VisualCardsOptions extends LitElement {
         forced-color-adjust: none;
       }
       .picked .picture,
-      .picked ha-icon {
+      .picked ha-icon,
+      .picked .sign {
         fill: HighlightText;
         color: HighlightText;
+      }
+      dialog {
+        border: 1px solid CanvasText;
       }
       .picked .arrow {
         stroke: HighlightText;

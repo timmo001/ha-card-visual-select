@@ -3,7 +3,8 @@ import type { HassEntity } from "home-assistant-js-websocket";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeAssistant } from "../ha/types";
 import "./options";
-import type { VisualCardsOptions } from "./options";
+import type { SelectConfig, VisualCardsOptions } from "./options";
+import { REST } from "./rest";
 
 const ENTITY = "input_select.blinds";
 
@@ -67,6 +68,9 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  // The first press after the time in which none counts ends the watch
+  vi.advanceTimersByTime(40 + REST);
+  window.dispatchEvent(new PointerEvent("pointerdown"));
   options.remove();
   vi.useRealTimers();
 });
@@ -263,5 +267,203 @@ describe("a row dragged by the mouse", () => {
     click(0);
 
     expect(callService).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("one that can be closed", () => {
+  const find = (selector: string) => {
+    const found = options.renderRoot.querySelector(selector);
+
+    return found instanceof HTMLElement ? found : undefined;
+  };
+
+  const shown = () =>
+    [...options.renderRoot.querySelectorAll("[role=radio]")].map((radio) =>
+      radio.getAttribute("data-option")
+    );
+
+  const show = async (config: Partial<SelectConfig>) => {
+    options.config = { entity: ENTITY, expandable: true, ...config };
+    await options.updateComplete;
+  };
+
+  const tap = async (element: HTMLElement | undefined) => {
+    element?.click();
+    await options.updateComplete;
+  };
+
+  /** Two frames, until the options are painted, and the time after that. */
+  const rest = () => vi.advanceTimersByTimeAsync(40 + REST);
+
+  describe.each(["inline", "dialog"] as const)("%s", (expand_mode) => {
+    beforeEach(() => show({ expand_mode }));
+
+    it("sends nothing by opening, scrolling and closing", async () => {
+      expect(shown()).toEqual([]);
+      await tap(find(".opener"));
+      expect(shown()).toEqual(["One", "Two", "Three"]);
+      await rest();
+
+      find(".opened")?.dispatchEvent(new Event("scroll"));
+      find(".opened")?.dispatchEvent(new WheelEvent("wheel", { deltaY: 90 }));
+      await tap(find(".closer"));
+
+      expect(shown()).toEqual([]);
+      expect(callService).not.toHaveBeenCalled();
+      expect(actions).toBe(0);
+    });
+
+    it("takes no press just after opening or closing", async () => {
+      const elsewhere = vi.fn();
+      document.body.addEventListener("click", elsewhere);
+
+      await tap(find(".opener"));
+      await vi.advanceTimersByTimeAsync(REST - 10);
+      await tap(button("Two"));
+      expect(callService).not.toHaveBeenCalled();
+      expect(shown()).toHaveLength(3);
+
+      await vi.advanceTimersByTimeAsync(50);
+      elsewhere.mockClear();
+      await tap(button("Two"));
+      expect(callService).toHaveBeenCalledTimes(1);
+      expect(shown()).toEqual([]);
+      expect(elsewhere).toHaveBeenCalledTimes(1);
+
+      // Nor does what's below it on the page
+      await tap(find(".opener"));
+      document.body.click();
+      expect(shown()).toEqual([]);
+      expect(elsewhere).toHaveBeenCalledTimes(1);
+
+      await rest();
+      await tap(find(".opener"));
+      expect(shown()).toHaveLength(3);
+      document.body.removeEventListener("click", elsewhere);
+    });
+
+    it("ignores all of a press that starts too early", async () => {
+      await tap(find(".opener"));
+
+      const send = (type: string, detail = 1) =>
+        button("Two").dispatchEvent(
+          new PointerEvent(type, { bubbles: true, composed: true, detail })
+        );
+
+      send("pointerdown");
+      await rest();
+      send("pointerup");
+      send("click");
+      expect(callService).not.toHaveBeenCalled();
+
+      send("pointerdown");
+      send("pointerup");
+      send("click");
+      expect(callService).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores an early press that's handled late", async () => {
+      await tap(find(".opener"));
+
+      const early = new MouseEvent("click", {
+        bubbles: true,
+        composed: true,
+        detail: 1,
+      });
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      button("Two").dispatchEvent(early);
+      expect(callService).not.toHaveBeenCalled();
+    });
+
+    it("says what's picked and moves the focus there and back", async () => {
+      const opener = find(".opener");
+
+      expect(opener?.getAttribute("aria-label")).toContain("One");
+      expect(opener?.getAttribute("aria-expanded")).toBe("false");
+      await tap(opener);
+      expect(options.shadowRoot?.activeElement).toBe(button("One"));
+
+      await rest();
+      await tap(button("Three"));
+      expect(options.shadowRoot?.activeElement).toBe(find(".opener"));
+      expect(find(".opener")?.getAttribute("aria-label")).toContain("Three");
+    });
+
+    it("says so when nothing it knows is picked", async () => {
+      await report("Party");
+      expect(find(".opener")?.textContent).toContain("Party");
+
+      await report("unknown");
+      expect(find(".opener")?.textContent).toContain("unknown");
+      expect(find(".picked")).toBeUndefined();
+    });
+
+    it("stays shut in the editor's preview", async () => {
+      options.preview = true;
+      await tap(find(".opener"));
+
+      expect(shown()).toEqual([]);
+    });
+  });
+
+  it("closes with Escape in place, and sends nothing", async () => {
+    await show({});
+    await tap(find(".opener"));
+    press("Escape");
+    await options.updateComplete;
+
+    expect(shown()).toEqual([]);
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("closes with a tap outside, which sends nothing", async () => {
+    await show({ expand_mode: "dialog" });
+    await tap(find(".opener"));
+    await rest();
+
+    find("dialog")?.dispatchEvent(new PointerEvent("pointerdown"));
+    await tap(find("dialog"));
+
+    expect(shown()).toEqual([]);
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("stays open after a pick when asked to", async () => {
+    await show({ close_on_select: false });
+    await tap(find(".opener"));
+    await rest();
+    await tap(button("Two"));
+
+    expect(callService).toHaveBeenCalledTimes(1);
+    expect(shown()).toHaveLength(3);
+  });
+
+  it("starts open in place, but never over the page", async () => {
+    await show({ expanded: true });
+    expect(shown()).toHaveLength(3);
+
+    await show({ expanded: true, expand_mode: "dialog" });
+    expect(shown()).toEqual([]);
+  });
+
+  it("keeps the first options, which pick, and one box for the rest", async () => {
+    await show({ collapsed_count: 1 });
+    expect(shown()).toEqual(["One"]);
+    expect(find(".opener")?.textContent.trim()).toBe("2 more");
+
+    await report("Three");
+    expect(find(".opener")?.textContent.trim()).toBe("Three");
+
+    await tap(button("One"));
+    expect(callService).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual(["One"]);
+  });
+
+  it("has nothing to open when every option is shown", async () => {
+    await show({ collapsed_count: 3 });
+
+    expect(shown()).toHaveLength(3);
+    expect(find(".opener")).toBeUndefined();
   });
 });

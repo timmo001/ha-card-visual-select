@@ -34,6 +34,7 @@ export interface Field<Config> {
   label: string;
   /** What an empty field stands for, which it shows as its placeholder. */
   default?: string;
+  helper?: string;
   required?: boolean;
   selector: Selector;
 }
@@ -66,6 +67,7 @@ export const form = <Config extends object>(
     .data=${data}
     .schema=${fields}
     .computeLabel=${({ label }: Field<Config>) => label}
+    .computeHelper=${({ helper }: Field<Config>) => helper}
     @value-changed=${(ev: CustomEvent<{ value: Partial<Config> }>) => {
       ev.stopPropagation();
 
