@@ -178,6 +178,7 @@ describe("options on screen stay where they are", () => {
   it("when a condition flips, until the next opening", async () => {
     await drawn({
       expandable: true,
+      collapsed_count: 1,
       options: [whileSeason("One", "winter"), whileSeason("Two", "summer")],
     });
     await press(".opener");
