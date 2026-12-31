@@ -26,12 +26,25 @@ import { styleMap } from "lit/directives/style-map.js";
 import { settingPicture } from "../drawing/picture";
 import {
   around,
+  inPreview,
   runAction,
   type ActionConfig,
   type HomeAssistant,
 } from "../ha/types";
 import { isAvailable, type PartConfig, type Slats } from "../parts";
 import { closeEntry, openEntry } from "./back";
+import { conditionsHold, type Condition } from "./conditions";
+import {
+  fetchHistory,
+  historyDays,
+  needsHistory,
+  sorted,
+  sortOf,
+  usageOf,
+  withSeen,
+  type Past,
+  type Sort,
+} from "./order";
 import { restPresses } from "./rest";
 import { PendingPick } from "./settle";
 import { fadeRow, showInRow, Swipe } from "./swipe";
@@ -45,6 +58,8 @@ export interface OptionConfig {
   color?: string;
   picture?: Record<string, number>;
   hidden?: boolean;
+  /** Only shows while these hold. */
+  visibility?: Condition | Condition[];
 }
 
 export type SelectLayout = "grid" | "row" | "list" | "chips";
@@ -56,6 +71,13 @@ export type ExpandMode = "inline" | "dialog";
 export interface SelectConfig {
   entity: string;
   options?: OptionConfig[];
+  /** Whether the entity's options that `options` doesn't name show too. */
+  show_unlisted?: boolean;
+  sort?: Sort;
+  /** The picked option leads. */
+  selected_first?: boolean;
+  /** How far back the history counts. */
+  history_days?: number;
   layout?: SelectLayout;
   /** For the grid and the list. */
   columns?: number;
@@ -79,6 +101,9 @@ export interface SelectConfig {
 const LEAST_WIDTH = { small: 76, medium: 76, large: 98 };
 const LEAST_LIST_WIDTH = { small: 150, medium: 160, large: 178 };
 const GAP = 8;
+
+/** The longest options wait for the history that puts them in order. */
+const LONGEST_WAIT = 1000;
 
 export const isSelect = (entity: string | undefined) =>
   /^(input_)?select\./.test(entity ?? "");
@@ -104,16 +129,23 @@ export const checkSelect = (config: Partial<SelectConfig> | undefined) => {
   checkOptions(config);
 };
 
-/** The options named in the config first, then the rest of the entity's. */
+/**
+ * The options named in the config first, then the rest of the entity's: the
+ * custom order. `picked` shows also when it's one of a rest that doesn't.
+ */
 export const orderedOptions = (
-  configured: OptionConfig[] = [],
-  available: string[] = []
+  { options = [], show_unlisted }: Partial<SelectConfig>,
+  available: string[] = [],
+  picked?: string
 ): OptionConfig[] => [
-  ...configured.filter(
+  ...options.filter(
     ({ option, hidden }) => !hidden && available.includes(option)
   ),
   ...available.flatMap((name) =>
-    configured.some(({ option }) => option === name) ? [] : [{ option: name }]
+    options.some(({ option }) => option === name) ||
+    (show_unlisted === false && name !== picked)
+      ? []
+      : [{ option: name }]
   ),
 ];
 
@@ -296,6 +328,38 @@ export class VisualCardsOptions extends LitElement {
 
   private _pressedOutside = false;
 
+  /**
+   * The options as they were last worked out, which is only done when they're
+   * drawn or opened: they never move while they're on screen.
+   */
+  private _shown?: OptionConfig[];
+
+  /** How many there were then: more of them would change the columns. */
+  private _drawnCount = 0;
+
+  /** The entity's options so far: another one is new. */
+  private _known: string[] = [];
+
+  /** Nobody has seen them yet, so they can still change. */
+  private _unseen = false;
+
+  /** Options came on screen under a finger, not by opening. */
+  private _appeared = false;
+
+  /** Running while the options wait for the history. */
+  @state() private _waiting?: ReturnType<typeof setTimeout>;
+
+  private _history?: Past[];
+
+  /** What changed since, which the history gets a while later. */
+  private _seen: Past[] = [];
+
+  private _lastChanged?: string;
+
+  private _fetching = false;
+
+  private _fetchAgain = false;
+
   private _pending = new PendingPick(() => this.requestUpdate());
 
   private _swipe = new Swipe();
@@ -311,7 +375,8 @@ export class VisualCardsOptions extends LitElement {
   public override connectedCallback(): void {
     super.connectedCallback();
 
-    // Back in the page, the row starts at its first option again
+    // Back in the page, the row starts at its first option again, and the
+    // options are worked out again
     this.requestUpdate();
 
     if (this.hasUpdated) {
@@ -328,6 +393,9 @@ export class VisualCardsOptions extends LitElement {
     this._open = false;
     this._turned = undefined;
     this._tooLowAt = undefined;
+    this._shown = undefined;
+    this._appeared = false;
+    this._stopWaiting();
     void closeEntry(this._back);
   }
 
@@ -351,26 +419,281 @@ export class VisualCardsOptions extends LitElement {
       this._pending.stateChanged(this._stateObj.state);
     }
 
+    if (changed.has("config")) {
+      this._configChanged(changed.get("config"));
+    }
+
+    const isNew = this._see();
+    const drawn = this._arrange();
+
+    if (needsHistory(this.config) && (isNew || drawn)) {
+      void this._fetch();
+    }
+
     if (this._byPerson && !this._canOpen) {
       // Back again, it would open by itself
       this._open = false;
     }
+  }
 
-    if (changed.has("config")) {
-      const old = changed.get("config");
+  private _configChanged(old?: SelectConfig) {
+    this._placed = new WeakSet();
+    this._tooLowAt = undefined;
+    this._shown = undefined;
+    this._stopWaiting();
 
-      this._placed = new WeakSet();
-      this._tooLowAt = undefined;
+    if (old?.entity !== this.config.entity) {
+      this._history = undefined;
+      this._seen = [];
+      this._lastChanged = undefined;
+    }
 
-      if (
-        old?.entity !== this.config.entity ||
-        old.expandable !== this.config.expandable ||
-        old.expanded !== this.config.expanded ||
-        old.expand_mode !== this.config.expand_mode
-      ) {
-        this._start();
+    if (
+      old?.entity !== this.config.entity ||
+      old.expandable !== this.config.expandable ||
+      old.expanded !== this.config.expanded ||
+      old.expand_mode !== this.config.expand_mode
+    ) {
+      this._start();
+    }
+  }
+
+  /** Whether the state changed since the last time. */
+  private _see() {
+    const stateObj = this._stateObj;
+
+    if (!stateObj || stateObj.last_changed === this._lastChanged) {
+      return false;
+    }
+
+    this._lastChanged = stateObj.last_changed;
+
+    if (needsHistory(this.config)) {
+      this._seen.push({
+        state: stateObj.state,
+        at: Date.parse(stateObj.last_changed) / 1000,
+      });
+    }
+
+    return true;
+  }
+
+  /** One at a time: what changes meanwhile asks again. */
+  private async _fetch() {
+    this._fetchAgain = true;
+
+    if (this._fetching) {
+      return;
+    }
+
+    this._fetching = true;
+
+    while (this._fetchAgain) {
+      this._fetchAgain = false;
+      const { entity } = this.config;
+
+      try {
+        // The next one has to wait for this one
+        // oxlint-disable-next-line no-await-in-loop
+        const history = await fetchHistory(
+          this.hass,
+          entity,
+          historyDays(this.config)
+        );
+
+        if (entity === this.config.entity) {
+          this._history = history;
+          this._seen = withSeen(history, this._seen).slice(history.length);
+        }
+      } catch {
+        // Without the history, the custom order is as good as it gets
       }
     }
+
+    this._fetching = false;
+
+    if (this._waiting !== undefined) {
+      this._waited();
+    } else if (this.isConnected && this._previewing) {
+      this._workOut();
+      this.requestUpdate();
+    }
+  }
+
+  /** The history is there, or took too long. */
+  private _waited = () => {
+    this._stopWaiting();
+
+    if (this._stateObj) {
+      this._workOut();
+      this._appeared = this._listed && this._options.length > 0;
+      this._placed = new WeakSet();
+    }
+  };
+
+  private _stopWaiting() {
+    clearTimeout(this._waiting);
+    this._waiting = undefined;
+  }
+
+  private get _previewing() {
+    return this.preview || (this.tile && inPreview(this));
+  }
+
+  /** Whether some of the options are on screen, not only the picked one. */
+  private get _listed() {
+    return !this.config.expandable || this._open || firstCount(this.config) > 0;
+  }
+
+  private get _picked() {
+    const stateObj = this._stateObj;
+
+    return isAvailable(stateObj)
+      ? (this._pending.option ?? stateObj.state)
+      : undefined;
+  }
+
+  /** The entity's options. An unavailable one can be without them. */
+  private get _available(): string[] {
+    return this._stateObj?.attributes.options ?? [];
+  }
+
+  /** The options that may show now, in the custom order. */
+  private get _candidates() {
+    const { config, hass } = this;
+    const available = this._available;
+    const picked = this._picked;
+
+    return orderedOptions(
+      config,
+      available.length || isAvailable(this._stateObj)
+        ? available
+        : config.options?.map(({ option }) => option),
+      picked
+    ).filter(
+      ({ option, visibility }) =>
+        option === picked || conditionsHold(hass, visibility, config.entity)
+    );
+  }
+
+  /** Which options show, and in what order. */
+  private _workOut() {
+    const { config, hass } = this;
+    const picked = this._picked;
+    const available = this._available;
+
+    const options = sorted(this._candidates, sortOf(config), {
+      available,
+      usage: this._history?.length
+        ? usageOf(withSeen(this._history, this._seen))
+        : undefined,
+      nameOf: (option) => this._name(option),
+      language: hass.locale?.language,
+    });
+
+    this._shown = config.selected_first
+      ? [
+          ...options.filter(({ option }) => option === picked),
+          ...options.filter(({ option }) => option !== picked),
+        ]
+      : options;
+    this._drawnCount = options.length;
+    this._known = available;
+  }
+
+  /**
+   * Keeps the options where they are, unless there's nothing to keep. Says
+   * whether they were drawn.
+   */
+  private _arrange(): boolean {
+    if (!this._stateObj) {
+      this._shown = undefined;
+      this._stopWaiting();
+
+      return false;
+    }
+
+    if (this._waiting !== undefined) {
+      return false;
+    }
+
+    const shown = this._shown;
+    const available = this._available;
+
+    if (!shown) {
+      return this._draw(false);
+    }
+
+    if (this._unseen || !this._listed) {
+      this._workOut();
+
+      return false;
+    }
+
+    // Unavailable, it can lose its list for a while
+    if (!available.length && !isAvailable(this._stateObj)) {
+      if (
+        !this.config.options?.some((configured) =>
+          shown.some(({ option }) => option === configured.option)
+        )
+      ) {
+        this._workOut();
+      }
+
+      return false;
+    }
+
+    if (
+      !shown.some(({ option }) => available.includes(option)) ||
+      // Until now it was a guess
+      (!this._known.length && available.length)
+    ) {
+      return this._draw(true);
+    }
+
+    const added = this._candidates.filter(
+      ({ option }) =>
+        !shown.some((other) => other.option === option) &&
+        (option === this._picked || !this._known.includes(option))
+    );
+
+    if (added.length) {
+      this._shown = [...shown, ...added];
+      this._appeared =
+        !this._previewing &&
+        (this._open || !canOpen(this.config, this._shown.length));
+    }
+
+    this._known = available;
+
+    return false;
+  }
+
+  /** `again` when other options were on screen until now. */
+  private _draw(again: boolean) {
+    if (
+      needsHistory(this.config) &&
+      this._listed &&
+      this._available.length &&
+      !this._previewing
+    ) {
+      this._shown = undefined;
+      this._waiting = setTimeout(this._waited, LONGEST_WAIT);
+
+      return true;
+    }
+
+    this._workOut();
+    this._appeared = again && this._options.length > 0 && !this._previewing;
+
+    if (!again) {
+      this._unseen = true;
+      requestAnimationFrame(() => {
+        this._unseen = false;
+      });
+    }
+
+    return true;
   }
 
   /** Never over the page: that only opens for a person. */
@@ -422,12 +745,24 @@ export class VisualCardsOptions extends LitElement {
     if (this._turned) {
       // No finger is on what Escape uncovers
       if (this._turned !== "escape") {
-        restPresses(inside(this.renderRoot, ".opened .group")[0]);
+        restPresses(
+          inside(
+            this.renderRoot,
+            this._appeared ? ".group" : ".opened .group"
+          )[0]
+        );
       }
 
       this._moveFocus(this._turned === "pointer");
       this._turned = undefined;
+    } else if (this._appeared) {
+      restPresses(
+        inside(this.renderRoot, ".opened .group")[0] ??
+          inside(this.renderRoot, ".group")[0]
+      );
     }
+
+    this._appeared = false;
   }
 
   private get _card() {
@@ -482,6 +817,14 @@ export class VisualCardsOptions extends LitElement {
 
     this._open = open;
     this._byPerson = open;
+
+    if (open) {
+      this._stopWaiting();
+      this._workOut();
+      // With nothing more to open, they come in place of what was there
+      this._appeared = !this._canOpen;
+    }
+
     this._turned =
       ev instanceof MouseEvent
         ? ev.detail
@@ -536,17 +879,9 @@ export class VisualCardsOptions extends LitElement {
   private _scrolled = (ev: Event & { currentTarget: HTMLElement }) =>
     fadeRow(ev.currentTarget);
 
+  /** While they wait for the history, the custom order keeps their height. */
   private get _options() {
-    const stateObj = this._stateObj;
-    const available: string[] = stateObj?.attributes.options ?? [];
-    const configured = this.config.options;
-
-    return isAvailable(stateObj)
-      ? orderedOptions(configured, available)
-      : orderedOptions(
-          configured,
-          available.length ? available : configured?.map(({ option }) => option)
-        );
+    return this._shown ?? (this._stateObj ? this._candidates : []);
   }
 
   private get _canOpen() {
@@ -568,10 +903,7 @@ export class VisualCardsOptions extends LitElement {
         </div>`;
     }
 
-    const picked = isAvailable(stateObj)
-      ? (this._pending.option ?? stateObj.state)
-      : undefined;
-
+    const picked = this._picked;
     const look = lookOf(this.config, this.tile);
 
     if (!canOpen(this.config, options.length)) {
@@ -758,11 +1090,18 @@ export class VisualCardsOptions extends LitElement {
     opener?: TemplateResult
   ) {
     const disabled = !isAvailable(this._stateObj);
+    const available = this._available;
+
+    // It keeps its place, but can't be picked any more
+    const isGone = (option: string) =>
+      available.length > 0 && !available.includes(option);
+
+    const there = options.filter(({ option }) => !isGone(option));
 
     const reachable =
       [this._focused, picked].find((name) =>
-        options.some(({ option }) => option === name)
-      ) ?? options[0].option;
+        there.some(({ option }) => option === name)
+      ) ?? (there[0] ?? options[0]).option;
 
     const boxes = options.map((option) =>
       this._renderOption(
@@ -770,7 +1109,7 @@ export class VisualCardsOptions extends LitElement {
         look,
         option.option === picked,
         option.option === reachable,
-        disabled
+        disabled || isGone(option.option)
       )
     );
 
@@ -780,7 +1119,11 @@ export class VisualCardsOptions extends LitElement {
 
     return html`<style>
         ${columnRules(
-          options.length + (opener ? 1 : 0),
+          opener
+            ? options.length + 1
+            : this._shown
+              ? this._drawnCount
+              : options.length,
           look,
           this.config.columns,
           opener ? ".group.first" : undefined,
@@ -788,8 +1131,9 @@ export class VisualCardsOptions extends LitElement {
         )}
       </style>
       <div
-        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this.config.expandable || tile || row || look.layout === "chips" ? "steady" : ""}`}
+        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this._waiting === undefined ? "" : "waiting"} ${this.config.expandable || tile || row || look.layout === "chips" ? "steady" : ""}`}
         style=${this._groupStyle}
+        ?inert=${this._waiting !== undefined}
         tabindex=${row ? -1 : nothing}
         role=${role}
         aria-label=${opener ? nothing : this.label}
@@ -965,7 +1309,7 @@ export class VisualCardsOptions extends LitElement {
     }
 
     const group = ev.currentTarget;
-    const buttons = inside(group, '[role="radio"]');
+    const buttons = inside(group, '[role="radio"]:not(:disabled)');
     const at = buttons.indexOf(ev.target);
 
     ev.preventDefault();
@@ -1013,6 +1357,9 @@ export class VisualCardsOptions extends LitElement {
       grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
       grid-auto-rows: 1fr;
       gap: 8px;
+    }
+    .waiting {
+      visibility: hidden;
     }
     .empty {
       color: var(--secondary-text-color);

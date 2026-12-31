@@ -173,7 +173,7 @@ const openPanel = <Config extends SelectConfig>(
   const shown = lookDefaults(config, tile);
 
   const count = orderedOptions(
-    config.options,
+    config,
     hass.states[config.entity]?.attributes.options
   ).length;
 
