@@ -219,7 +219,6 @@ export class VisualCardsOptions extends LitElement {
     >
       ${this._renderPicture(config)}
       <span class="label">${label}</span>
-      <span class="mark"></span>
     </button>`;
   }
 
@@ -369,20 +368,6 @@ export class VisualCardsOptions extends LitElement {
       cursor: not-allowed;
       opacity: 0.45;
     }
-    .mark {
-      position: absolute;
-      inset-block-start: 5px;
-      inset-inline-end: 5px;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--color);
-      transform: scale(0);
-      transition: transform 180ms ease-in-out;
-    }
-    .picked .mark {
-      transform: none;
-    }
     .label {
       max-width: 100%;
       font-size: var(--ha-font-size-s, 12px);
@@ -426,9 +411,26 @@ export class VisualCardsOptions extends LitElement {
       height: 41px;
       object-fit: contain;
     }
+    /* Here the browser takes away the tint and the color of the border */
+    @media (forced-colors: active) {
+      .option.picked {
+        --color: Highlight;
+        border-color: Highlight;
+        background: Highlight;
+        color: HighlightText;
+        forced-color-adjust: none;
+      }
+      .picked .picture,
+      .picked ha-icon {
+        fill: HighlightText;
+        color: HighlightText;
+      }
+      .picked .arrow {
+        stroke: HighlightText;
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .option,
-      .mark {
+      .option {
         transition: none;
       }
     }
