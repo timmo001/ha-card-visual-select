@@ -704,6 +704,7 @@ export class VisualCardsOptions extends LitElement {
 
     /* For a finger, 44 px. A chip's reaches past what's drawn */
     @media (any-pointer: coarse) {
+      .option,
       .row .option,
       .unnamed .option,
       .bare .option {
