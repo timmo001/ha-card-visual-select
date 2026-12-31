@@ -405,6 +405,66 @@ export const blindsCardStyles = css`
     flex: 1;
     min-width: 0;
   }
+
+  /*
+   * For a finger, 44 px for the name and for the stop button, one under the
+   * other. The button's reaches past what's drawn, into the space around it.
+   */
+  @media (any-pointer: coarse) {
+    .foot .name {
+      box-sizing: border-box;
+      height: 44px;
+      margin-top: -4px;
+      padding-block: 14px 10px;
+    }
+    .stop {
+      position: relative;
+      margin-top: 4px;
+    }
+    .stop::before {
+      content: "";
+      position: absolute;
+      inset: -4px 0 -8px;
+    }
+    .row .name {
+      margin-top: 0;
+      padding-block: 18px 6px;
+    }
+    .door .name {
+      margin-top: -6px;
+    }
+    .row .stop {
+      margin-block: 6px 2px;
+    }
+    .row .stop::before {
+      inset-block: -6px -10px;
+    }
+    .row .track {
+      height: 44px;
+    }
+    .rows {
+      container-type: inline-size;
+    }
+    /* Beside each other where there's room, so the rows stay low */
+    @container (min-width: 320px) {
+      .rows .foot {
+        flex: 0 0 160px;
+        flex-direction: row;
+        align-items: center;
+        gap: 4px;
+      }
+      .rows .name {
+        flex: 0 0 84px;
+        padding-block: 12px;
+      }
+      .rows .stop {
+        margin-block: 0;
+      }
+      .rows .stop::before {
+        inset-block: -8px;
+      }
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .ball,
     .gauge {
