@@ -5,9 +5,17 @@
  */
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { checkSelect, type SelectConfig } from "../controls/options";
-import "../controls/options";
 import {
+  checkSelect,
+  picturedParts,
+  type SelectConfig,
+} from "../controls/options";
+import "../controls/options";
+import { firstSelect } from "../editor/config";
+import { loadFormParts } from "../editor/load";
+import "../editor/visual-select-card-editor";
+import {
+  inCardPicker,
   openMoreInfo,
   type HomeAssistant,
   type LovelaceCardConfig,
@@ -22,13 +30,6 @@ export interface VisualSelectCardConfig
   parts?: PartConfig[];
   slats?: Slats;
 }
-
-const picturedParts = (config: SelectConfig): PartConfig[] =>
-  [
-    ...new Set(
-      config.options?.flatMap(({ picture }) => Object.keys(picture ?? {}))
-    ),
-  ].map((entity) => ({ entity, kind: "tilt" }));
 
 @customElement("visual-select-card")
 export class VisualSelectCard extends LitElement {
@@ -53,6 +54,21 @@ export class VisualSelectCard extends LitElement {
 
   public getGridOptions(): LovelaceGridOptions {
     return { columns: 12, rows: "auto", min_columns: 3 };
+  }
+
+  public static async getConfigElement() {
+    await loadFormParts();
+
+    return document.createElement("visual-select-card-editor");
+  }
+
+  public static getStubConfig(hass: HomeAssistant, unused: string[]) {
+    return firstSelect(hass, unused);
+  }
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    this.preview ||= inCardPicker(this);
   }
 
   protected override render() {

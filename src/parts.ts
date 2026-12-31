@@ -27,9 +27,12 @@ const ANY_TILT = 240;
 const supports = (stateObj: HassEntity, bits: number) =>
   ((stateObj.attributes.supported_features ?? 0) & bits) !== 0;
 
+export const turnsSlats = (stateObj: HassEntity) =>
+  supports(stateObj, ANY_TILT);
+
 /** A motor that turns slats can still be a plain cover. */
 const usesTilt = (part: PartConfig, stateObj: HassEntity) =>
-  part.kind === "tilt" && supports(stateObj, ANY_TILT);
+  part.kind === "tilt" && turnsSlats(stateObj);
 
 export const isAvailable = (
   stateObj: HassEntity | undefined

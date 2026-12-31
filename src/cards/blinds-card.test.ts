@@ -29,6 +29,7 @@ let card: BlindsCard | VisualSelectCard | undefined;
 const show = async (
   created: BlindsCard | VisualSelectCard,
   preview: boolean,
+  parent: Node = document.body,
   cover = entity(COVER, "opening", {
     current_tilt_position: 20,
     supported_features: 240,
@@ -44,7 +45,7 @@ const show = async (
     callService,
     formatEntityState: (stateObj, state) => state ?? stateObj.state,
   };
-  document.body.append(card);
+  parent.appendChild(card);
   await card.updateComplete;
   // The options draw after the card does
   await Promise.resolve();
@@ -78,10 +79,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The picker shows a card without telling it that it's a preview. */
+const picker = () => {
+  const element = document.createElement("hui-card-picker");
+  document.body.append(element);
+
+  return element.attachShadow({ mode: "open" });
+};
+
+const page = () => document.body;
+
 describe.each([
-  { where: "on a dashboard", preview: false, calls: 1 },
-  { where: "in the card editor's preview", preview: true, calls: 0 },
-])("$where", ({ preview, calls }) => {
+  { where: "on a dashboard", preview: false, parent: page, calls: 1 },
+  { where: "in the editor's preview", preview: true, parent: page, calls: 0 },
+  { where: "in the card picker", preview: false, parent: picker, calls: 0 },
+])("$where", ({ preview, parent, calls }) => {
   const showBlinds = async () => {
     const created = document.createElement("blinds-card");
     created.setConfig({
@@ -89,7 +101,7 @@ describe.each([
       parts: [{ entity: COVER, kind: "tilt" }],
       setting: { entity: SELECT },
     });
-    await show(created, preview);
+    await show(created, preview, parent());
 
     return created;
   };
@@ -119,7 +131,7 @@ describe.each([
   it(`sends ${calls} for a pick on the select's own card`, async () => {
     const created = document.createElement("visual-select-card");
     created.setConfig({ type: "custom:visual-select-card", entity: SELECT });
-    await show(created, preview);
+    await show(created, preview, parent());
     pickTwo(created);
 
     expect(callService).toHaveBeenCalledTimes(calls);
@@ -189,6 +201,7 @@ describe("a cover with no position", () => {
       await show(
         created,
         false,
+        document.body,
         entity(COVER, "open", { supported_features: features })
       );
 

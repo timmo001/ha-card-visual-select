@@ -27,7 +27,11 @@ import { PendingPosition } from "../controls/settle";
 import "../controls/slider";
 import { slatTurn, STACK } from "../drawing/geometry";
 import "../drawing/window";
+import "../editor/blinds-card-editor";
+import { firstBlinds } from "../editor/config";
+import { loadFormParts } from "../editor/load";
 import {
+  inCardPicker,
   openMoreInfo,
   type HomeAssistant,
   type LovelaceCardConfig,
@@ -47,7 +51,7 @@ import {
 } from "../parts";
 import { blindsCardStyles } from "./blinds-card-styles";
 
-type Layout = "drawing" | "sliders" | "compact";
+export type Layout = "drawing" | "sliders" | "compact";
 
 export interface BlindsCardConfig extends LovelaceCardConfig {
   parts: PartConfig[];
@@ -143,6 +147,21 @@ export class BlindsCard extends LitElement {
 
   public getGridOptions(): LovelaceGridOptions {
     return { columns: 12, rows: "auto", min_columns: 6 };
+  }
+
+  public static async getConfigElement() {
+    await loadFormParts();
+
+    return document.createElement("blinds-card-editor");
+  }
+
+  public static getStubConfig(hass: HomeAssistant, unused: string[]) {
+    return firstBlinds(hass, unused);
+  }
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    this.preview ||= inCardPicker(this);
   }
 
   public override disconnectedCallback(): void {

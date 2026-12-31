@@ -13,12 +13,14 @@ window.customCards.push(
   {
     type: "visual-select-card",
     name: "Visual select",
-    description: "Pick an option by its picture",
+    description: "Pick an option of a list by its picture",
+    preview: true,
   },
   {
     type: "blinds-card",
     name: "Blinds",
-    description: "One card for a blind system with several parts",
+    description: "One card for a whole blind, however many motors it has",
+    preview: true,
   }
 );
 

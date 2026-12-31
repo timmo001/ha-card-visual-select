@@ -21,6 +21,13 @@ export interface HomeAssistant {
   ): Promise<object>;
   formatEntityState(stateObj: HassEntity, state?: string): string;
   themes?: { darkMode?: boolean };
+  entities?: Record<string, RegistryEntry | undefined>;
+  devices?: Record<string, { area_id?: string | null } | undefined>;
+}
+
+interface RegistryEntry {
+  area_id?: string | null;
+  device_id?: string | null;
 }
 
 export interface LovelaceCardConfig {
@@ -42,6 +49,7 @@ export interface CustomCardEntry {
   type: string;
   name: string;
   description: string;
+  preview: boolean;
 }
 
 declare global {
@@ -54,6 +62,7 @@ declare global {
 }
 
 interface DashboardEvents {
+  "config-changed": { config: LovelaceCardConfig };
   "hass-more-info": { entityId: string };
   "hass-action": {
     config: { entity: string; tap_action: ActionConfig };
@@ -69,6 +78,23 @@ const fire = <Type extends keyof DashboardEvents>(
   target.dispatchEvent(
     new CustomEvent(type, { bubbles: true, composed: true, detail })
   );
+
+export const configChanged = (
+  target: HTMLElement,
+  config: LovelaceCardConfig
+) => fire(target, "config-changed", { config });
+
+/**
+ * Whether a card is a preview in the card picker. The picker doesn't say so,
+ * and in Home Assistant 2025.6 the keyboard reaches the cards in it.
+ */
+export const inCardPicker = (card: HTMLElement) => {
+  const root = card.getRootNode();
+
+  return (
+    root instanceof ShadowRoot && root.host.localName === "hui-card-picker"
+  );
+};
 
 export const openMoreInfo = (target: HTMLElement, entityId: string) =>
   fire(target, "hass-more-info", { entityId });

@@ -60,6 +60,14 @@ export const orderedOptions = (
   ),
 ];
 
+/** The covers in the pictures, which turn slats unless the config says so. */
+export const picturedParts = (config: SelectConfig): PartConfig[] =>
+  [
+    ...new Set(
+      config.options?.flatMap(({ picture }) => Object.keys(picture ?? {}))
+    ),
+  ].map((entity) => ({ entity, kind: "tilt" }));
+
 /**
  * How many options go beside each other at each width, as CSS: measured in a
  * script, they'd move everything below them just after the page loads. Full

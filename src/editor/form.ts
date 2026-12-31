@@ -1,0 +1,82 @@
+/**
+ * Home Assistant's own form, as the editors use it.
+ *
+ * @module
+ */
+import { html } from "lit";
+import type { HomeAssistant } from "../ha/types";
+import { withForm } from "./config";
+
+/** The ones of Home Assistant's selectors the editors use. */
+type Selector =
+  | {
+      entity: {
+        filter: { domain: string | string[] };
+        exclude_entities?: string[];
+      };
+    }
+  | {
+      select: {
+        mode: "list" | "box";
+        box_max_columns?: number;
+        options: { value: string; label: string; image?: string }[];
+      };
+    }
+  | { number: { mode: "box"; min: number; max: number } }
+  | { ui_action: { default_action: "none" } }
+  | { text: object }
+  | { icon: object }
+  | { ui_color: object };
+
+export interface Field<Config> {
+  name: keyof Config & string;
+  label: string;
+  helper?: string;
+  required?: boolean;
+  selector: Selector;
+}
+
+/**
+ * A form for some fields of a config. `shown` holds the defaults of fields the
+ * config doesn't have, which are only saved when they're picked.
+ */
+export const form = <Config extends object>(
+  hass: HomeAssistant,
+  config: Config,
+  fields: Field<Config>[],
+  change: (config: Config) => void,
+  shown: Partial<Config> = {}
+) => {
+  const data: Partial<Config> = { ...shown };
+
+  for (const { name } of fields) {
+    if (config[name] !== undefined) {
+      data[name] = config[name];
+    }
+  }
+
+  return html`<ha-form
+    .hass=${hass}
+    .data=${data}
+    .schema=${fields}
+    .computeLabel=${({ label }: Field<Config>) => label}
+    .computeHelper=${({ helper }: Field<Config>) => helper}
+    @value-changed=${(ev: CustomEvent<{ value: Partial<Config> }>) => {
+      ev.stopPropagation();
+
+      const { value } = ev.detail;
+
+      // Clearing a field that's needed changes nothing
+      const cleared = fields.some(
+        ({ name, required }) => required && data[name] && !value[name]
+      );
+
+      const names = fields.map(({ name }) => name);
+      const changed = cleared ? config : withForm(config, names, data, value);
+
+      if (changed !== config) {
+        change(changed);
+      }
+    }}
+  ></ha-form>`;
+};

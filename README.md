@@ -1,6 +1,6 @@
 # Visual cards
 
-Two Home Assistant dashboard cards that share their code: one shows the options of a select as pictures, the other is one card for a whole blind system. Both are set up in YAML for now: there's no visual editor yet.
+Two Home Assistant dashboard cards that share their code: one shows the options of a select as pictures, the other is one card for a whole blind system. Both can be set up in the dashboard's card editor, or in YAML.
 
 ## Install
 
