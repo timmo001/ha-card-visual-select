@@ -6,42 +6,23 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { VisualSelectCardConfig } from "../cards/visual-select-card";
-import { picturedParts, type OptionConfig } from "../controls/options";
+import { picturedParts } from "../controls/options";
 import { configChanged, type HomeAssistant } from "../ha/types";
 import type { PartConfig } from "../parts";
-import { withFirstSlide, withOptions, withValue } from "./config";
-import { form, type Field } from "./form";
-import "./options-editor";
+import { withFirstSlide, withValue } from "./config";
+import type { Field } from "./form";
 import "./parts-editor";
 import { choice, slatsField } from "./choices";
+import { listField, selectFields, selectOptions } from "./select-editor";
 import { editorStyles } from "./styles";
 import { words } from "./words";
 
-const FIELDS = (own: string): Field<VisualSelectCardConfig>[] => [
-  {
-    name: "entity",
-    label: words.list,
-    required: true,
-    selector: { entity: { filter: { domain: ["input_select", "select"] } } },
-  },
-  {
-    name: "name",
-    label: words.selectName,
-    default: own,
-    selector: { text: {} },
-  },
-  {
-    name: "columns",
-    label: words.columns,
-    default: words.columnsDefault,
-    selector: { number: { mode: "box", min: 1, max: 12 } },
-  },
-  {
-    name: "selected_tap_action",
-    label: words.selectedTap,
-    selector: { ui_action: { default_action: "none" } },
-  },
-];
+const TITLE = (own: string): Field<VisualSelectCardConfig> => ({
+  name: "name",
+  label: words.selectName,
+  default: own,
+  selector: { text: {} },
+});
 
 @customElement("visual-select-card-editor")
 export class VisualSelectCardEditor extends LitElement {
@@ -79,7 +60,7 @@ export class VisualSelectCardEditor extends LitElement {
       hass.states[config.entity]?.attributes.friendly_name ?? config.entity;
 
     return html`
-      ${form(hass, config, FIELDS(own), this._change)}
+      ${selectFields(hass, config, [listField, TITLE(own)], this._change)}
       <section>
         <h3>${words.pictureCovers}</h3>
         <p>${words.pictureCoversHint}</p>
@@ -111,19 +92,12 @@ export class VisualSelectCardEditor extends LitElement {
             : nothing
         }
       </section>
-      <section>
-        <h3>${words.options}</h3>
-        <visual-cards-options-editor
-          looks
-          .hass=${hass}
-          .entity=${config.entity}
-          .options=${config.options}
-          .parts=${parts}
-          .slats=${config.slats ?? "horizontal"}
-          @options-changed=${(ev: CustomEvent<{ options: OptionConfig[] }>) =>
-            this._change(withOptions(config, ev.detail.options))}
-        ></visual-cards-options-editor>
-      </section>
+      ${selectOptions(
+        hass,
+        config,
+        { parts, slats: config.slats, looks: true },
+        this._change
+      )}
     `;
   }
 

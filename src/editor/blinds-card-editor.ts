@@ -6,31 +6,18 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { BlindsCardConfig } from "../cards/blinds-card";
-import type { OptionConfig, SelectConfig } from "../controls/options";
+import type { SelectConfig } from "../controls/options";
 import { configChanged, type HomeAssistant } from "../ha/types";
 import type { PartConfig } from "../parts";
-import { withFirstSlide, withOptions, withValue } from "./config";
-import { form, type Field } from "./form";
-import "./options-editor";
+import { withFirstSlide, withValue } from "./config";
 import "./parts-editor";
 import { choice, layoutField, slatsField } from "./choices";
+import { listField, selectFields, selectOptions } from "./select-editor";
 import { editorStyles } from "./styles";
 import { words } from "./words";
 
 /** The card can't do without its covers, but the editor starts there. */
 type Config = Omit<BlindsCardConfig, "parts"> & { parts?: PartConfig[] };
-
-const SETTING: Field<SelectConfig> = {
-  name: "entity",
-  label: words.list,
-  selector: { entity: { filter: { domain: ["input_select", "select"] } } },
-};
-
-const SELECTED_TAP: Field<SelectConfig> = {
-  name: "selected_tap_action",
-  label: words.selectedTap,
-  selector: { ui_action: { default_action: "none" } },
-};
 
 @customElement("blinds-card-editor")
 export class BlindsCardEditor extends LitElement {
@@ -89,10 +76,10 @@ export class BlindsCardEditor extends LitElement {
       <section>
         <h3>${words.setting}</h3>
         <p>${words.settingHint}</p>
-        ${form<SelectConfig>(
+        ${selectFields<SelectConfig>(
           hass,
           setting ?? { entity: "" },
-          setting ? [{ ...SETTING, required: true }, SELECTED_TAP] : [SETTING],
+          [{ ...listField, required: Boolean(setting) }],
           changeSetting
         )}
         ${
@@ -107,19 +94,7 @@ export class BlindsCardEditor extends LitElement {
       </section>
       ${
         setting
-          ? html`<section>
-              <h3>${words.options}</h3>
-              <visual-cards-options-editor
-                .hass=${hass}
-                .entity=${setting.entity}
-                .options=${setting.options}
-                .parts=${parts}
-                .slats=${slats}
-                @options-changed=${(
-                  ev: CustomEvent<{ options: OptionConfig[] }>
-                ) => changeSetting(withOptions(setting, ev.detail.options))}
-              ></visual-cards-options-editor>
-            </section>`
+          ? selectOptions(hass, setting, { parts, slats }, changeSetting)
           : nothing
       }
     `;
