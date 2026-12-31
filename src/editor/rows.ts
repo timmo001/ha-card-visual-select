@@ -293,8 +293,15 @@ export class VisualCardsRows extends LitElement {
       background: var(--primary-color);
     }
     input:focus-visible {
-      border-radius: var(--ha-border-radius-md, 8px);
+      outline: none;
+    }
+    input:focus-visible::-webkit-slider-thumb {
       outline: 2px solid var(--primary-color);
+      outline-offset: 3px;
+    }
+    input:focus-visible::-moz-range-thumb {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 3px;
     }
     .picture {
       display: block;
