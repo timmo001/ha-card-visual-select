@@ -1,7 +1,7 @@
 /**
  * The options of a select as boxes with pictures: one radio group, used by
- * both cards. It can close to the picked option, and then opens in place or
- * over the page.
+ * both cards and the tile feature. It can close to the picked option, and then
+ * opens in place or over the page.
  *
  * @module
  */
@@ -110,14 +110,25 @@ export const hasPicture = ({ picture, image, icon }: OptionConfig) =>
   Boolean(picture ?? image ?? icon);
 
 interface Look {
+  /** One line as high as a tile's row, that scrolls sideways. */
+  line?: boolean;
   layout: SelectLayout;
   labels: boolean;
   pictures: boolean;
   size: PictureSize;
 }
 
+/**
+ * A tile has one low row for each feature, which fits chips. Opened over the
+ * page there's room for a grid.
+ */
+export const defaultLayout = (
+  { expandable }: SelectConfig,
+  tile = false
+): SelectLayout => (tile && !expandable ? "chips" : "grid");
+
 /** How a select is shown, with the defaults filled in. */
-export const lookOf = (config: SelectConfig): Look => {
+export const lookOf = (config: SelectConfig, tile = false): Look => {
   const { layout, show_label, show_picture, picture_size } = config;
 
   return {
@@ -127,7 +138,7 @@ export const lookOf = (config: SelectConfig): Look => {
       layout === "list" ||
       layout === "chips"
         ? layout
-        : "grid",
+        : defaultLayout(config, tile),
     labels: show_label !== false,
     pictures: show_picture !== false,
     size:
@@ -137,8 +148,15 @@ export const lookOf = (config: SelectConfig): Look => {
   };
 };
 
-export const expandMode = ({ expand_mode }: SelectConfig): ExpandMode =>
-  expand_mode === "dialog" ? "dialog" : "inline";
+export const expandMode = (
+  { expand_mode }: SelectConfig,
+  tile = false
+): ExpandMode =>
+  expand_mode === "inline" || expand_mode === "dialog"
+    ? expand_mode
+    : tile
+      ? "dialog"
+      : "inline";
 
 /** The first options that stay when it's closed. */
 const firstCount = ({ collapsed_count }: SelectConfig) =>
@@ -147,6 +165,21 @@ const firstCount = ({ collapsed_count }: SelectConfig) =>
 /** With all of its options there when it's closed, nothing is left to open. */
 export const canOpen = (config: SelectConfig, count: number) =>
   config.expandable === true && firstCount(config) < count;
+
+/** Whether a tile's one row is enough for it. */
+export const fitsTileRow = (config: SelectConfig) => {
+  const { layout, labels, pictures } = lookOf(config, true);
+
+  if (config.expandable && expandMode(config, true) === "inline") {
+    return false;
+  }
+
+  return (
+    layout === "chips" ||
+    ((layout === "grid" || layout === "row") && !labels && pictures) ||
+    (config.expandable === true && !firstCount(config))
+  );
+};
 
 /** The covers in the pictures, which turn slats unless the config says so. */
 export const picturedParts = (config: SelectConfig): PartConfig[] =>
@@ -166,7 +199,8 @@ const columnRules = (
   count: number,
   { layout, labels, pictures, size }: Look,
   most?: number,
-  group = ".group"
+  group = ".group",
+  narrowest = LEAST_WIDTH[pictures ? size : "medium"]
 ) => {
   const list = layout === "list";
 
@@ -174,8 +208,8 @@ const columnRules = (
     return `${group} { --columns: ${Math.max(1, Math.min(count, most))} }`;
   }
 
-  const widths = list && labels ? LEAST_LIST_WIDTH : LEAST_WIDTH;
-  const least = widths[pictures ? size : "medium"];
+  const least =
+    list && labels ? LEAST_LIST_WIDTH[pictures ? size : "medium"] : narrowest;
 
   return Array.from({ length: Math.min(count, most || count) }, (_, index) => {
     const fit = index + 1;
@@ -193,6 +227,9 @@ const themeColor = (color: string) =>
 
 /** Home Assistant's own tile is up to 2 px too high for its rows. */
 const ROUNDING = 4;
+
+/** The narrowest picture without a name in a tile, for a finger. */
+const LEAST_TILE_WIDTH = 44;
 
 const inside = (root: ParentNode, selector: string) =>
   [...root.querySelectorAll(selector)].filter(
@@ -219,6 +256,9 @@ export class VisualCardsOptions extends LitElement {
   /** Shown in the card editor: nothing is sent from there. */
   @property({ type: Boolean }) public preview = false;
 
+  /** In a tile, which gives it one row of 42 px. */
+  @property({ type: Boolean }) public tile = false;
+
   /** The card's title is in the slot, and goes in one line with the arrow. */
   @property({ type: Boolean }) public titled = false;
 
@@ -233,7 +273,7 @@ export class VisualCardsOptions extends LitElement {
 
   /**
    * The size of the card around it when this didn't fit in. Until that changes
-   * it opens over the page.
+   * it's one line in a tile, and opens over the page.
    */
   @state() private _tooLowAt?: string;
 
@@ -327,12 +367,15 @@ export class VisualCardsOptions extends LitElement {
     this._open =
       this.config.expandable === true &&
       this.config.expanded === true &&
-      expandMode(this.config) === "inline";
+      expandMode(this.config, this.tile) === "inline";
   }
 
   /** Over the page also when there's no room to open in place. */
   private get _over() {
-    return expandMode(this.config) === "dialog" || this._tooLowAt !== undefined;
+    return (
+      expandMode(this.config, this.tile) === "dialog" ||
+      this._tooLowAt !== undefined
+    );
   }
 
   protected override updated(): void {
@@ -345,7 +388,7 @@ export class VisualCardsOptions extends LitElement {
     // Which also tells their first size
     this._rows.forEach((row) => this._resized.observe(row));
 
-    if (this.config.expandable && this._open) {
+    if (this.tile || (this.config.expandable && this._open)) {
       const card = this._card;
 
       if (card) {
@@ -380,7 +423,7 @@ export class VisualCardsOptions extends LitElement {
     const card = this._card;
     const inPlace = this._open && !this._over;
 
-    if (!card?.clientHeight || !(inPlace || this._tooLowAt)) {
+    if (!card?.clientHeight || !(this.tile || inPlace || this._tooLowAt)) {
       return false;
     }
 
@@ -413,7 +456,7 @@ export class VisualCardsOptions extends LitElement {
       return;
     }
 
-    if (open) {
+    if (open && !this.tile) {
       // Perhaps there's room by now
       this._tooLowAt = undefined;
     }
@@ -492,10 +535,10 @@ export class VisualCardsOptions extends LitElement {
       ? (this._pending.option ?? stateObj.state)
       : undefined;
 
-    const look = lookOf(this.config);
+    const look = lookOf(this.config, this.tile);
 
     if (!canOpen(this.config, options.length)) {
-      const always = this._renderGroup(options, look, picked);
+      const always = this._renderGroup(options, this._fitted(look), picked);
 
       return this.titled
         ? html`<div class="head">${title}</div>
@@ -518,9 +561,27 @@ export class VisualCardsOptions extends LitElement {
         ? html`<div class="opened">
             ${this._renderGroup(options, look, picked)}
           </div>`
-        : this._renderClosed(options, look, picked)
+        : this._renderClosed(options, this._fitted(look), picked)
     }
     ${this._open && this._over ? this._renderDialog(options, look, picked) : nothing}`;
+  }
+
+  /** In a tile, what doesn't fit in its height becomes one line. */
+  private _fitted(look: Look): Look {
+    if (!this.tile) {
+      return look;
+    }
+
+    if (this._tooLowAt !== undefined) {
+      return { ...look, layout: look.labels ? "chips" : "row", line: true };
+    }
+
+    const { layout, labels } = look;
+
+    return {
+      ...look,
+      line: layout === "chips" || (!labels && layout !== "list"),
+    };
   }
 
   /**
@@ -601,7 +662,7 @@ export class VisualCardsOptions extends LitElement {
 
     return alone
       ? html`<div
-          class=${`group list closed ${look.size} ${labelled ? "" : "unnamed"}`}
+          class=${`group list closed ${look.size} ${this.tile ? "tile" : ""} ${labelled ? "" : "unnamed"}`}
           style=${this._groupStyle}
         >
           ${opener}
@@ -676,7 +737,8 @@ export class VisualCardsOptions extends LitElement {
       )
     );
 
-    const row = look.layout === "row";
+    const tile = look.line !== undefined;
+    const row = look.layout === "row" || (tile && look.layout === "chips");
     const role = opener ? nothing : "radiogroup";
 
     return html`<style>
@@ -684,11 +746,12 @@ export class VisualCardsOptions extends LitElement {
           options.length + (opener ? 1 : 0),
           look,
           this.config.columns,
-          opener ? ".group.first" : undefined
+          opener ? ".group.first" : undefined,
+          tile && !look.labels ? LEAST_TILE_WIDTH : undefined
         )}
       </style>
       <div
-        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${opener ? "first" : ""} ${this.config.expandable ? "steady" : ""}`}
+        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this.config.expandable || tile ? "steady" : ""}`}
         style=${this._groupStyle}
         tabindex=${row ? -1 : nothing}
         role=${role}
@@ -1319,6 +1382,72 @@ export class VisualCardsOptions extends LitElement {
         position: absolute;
         inset: -5px 0;
       }
+    }
+
+    /* A tile's row, which is as high as every part of it may be */
+    .tile {
+      --row: var(--feature-height, 42px);
+    }
+    .tile.line,
+    .tile.chips {
+      margin-top: -4px;
+      flex-wrap: nowrap;
+    }
+    .tile.line .option,
+    .tile.closed .option {
+      box-sizing: border-box;
+      min-height: var(--row);
+      height: var(--row);
+      padding-block: 0;
+    }
+    .tile.unnamed {
+      --picture-width: 31px;
+      --picture-height: 24px;
+      --icon-size: 24px;
+    }
+    .tile.unnamed .option {
+      min-width: 44px;
+      padding-inline: 4px;
+    }
+    .tile.unnamed .picture {
+      max-width: none;
+    }
+    .tile.closed {
+      --picture-width: 38px;
+      --picture-height: 30px;
+      --icon-size: 24px;
+    }
+    .tile.closed .option {
+      gap: 8px;
+      padding-inline: 8px;
+    }
+    .tile.closed ha-icon {
+      width: auto;
+      min-width: 28px;
+    }
+    .tile.chips .option {
+      flex: none;
+      flex-direction: row;
+      gap: 6px;
+      width: max-content;
+      max-width: min(200px, 100%);
+      padding: 0 12px 0 8px;
+      border-radius: calc(var(--row) / 2);
+    }
+    .tile.chips .option::before {
+      content: none;
+    }
+    .tile.chips .label,
+    .tile.closed .label {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .tile.unnamed .label {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
     }
 
     /* Here the browser takes away the tint and the color of the border */

@@ -40,6 +40,11 @@ export interface LovelaceCardConfig {
 export const hasFixedRows = ({ grid_options }: LovelaceCardConfig) =>
   grid_options?.rows !== undefined && grid_options.rows !== "auto";
 
+/** What a tile hands to its features and to their editors. */
+export interface FeatureContext {
+  entity_id?: string;
+}
+
 export interface LovelaceGridOptions {
   columns?: number | "full";
   rows?: number | "auto";
@@ -58,12 +63,20 @@ export interface CustomCardEntry {
   preview: boolean;
 }
 
+export interface CustomFeatureEntry {
+  type: string;
+  name: string;
+  configurable: boolean;
+  isSupported(hass: HomeAssistant, context: FeatureContext): boolean;
+}
+
 declare global {
   // Set by the build
   var __VERSION__: string;
 
   interface Window {
     customCards?: CustomCardEntry[];
+    customCardFeatures?: CustomFeatureEntry[];
   }
 }
 
@@ -113,6 +126,19 @@ export const around = (element: Element): Element[] => {
 
   return parent ? [parent, ...around(parent)] : [];
 };
+
+/**
+ * Whether a tile's feature is in a preview: of the card picker, the card
+ * editor or a dashboard that's being edited. Nobody tells the feature.
+ */
+export const inPreview = (feature: Element) =>
+  around(feature).some(
+    (element) =>
+      element.localName === "hui-card-picker" ||
+      (element.localName === "hui-card" &&
+        "preview" in element &&
+        element.preview === true)
+  );
 
 export const openMoreInfo = (target: HTMLElement, entityId: string) =>
   fire(target, "hass-more-info", { entityId });

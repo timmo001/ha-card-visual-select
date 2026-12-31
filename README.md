@@ -98,6 +98,27 @@ picture:
   cover.right: 0
 ```
 
+### In a tile
+
+The same select as a feature of a tile, for a `select` or `input_select`. Add "Visual select" to the tile's features, or in YAML:
+
+```yaml
+type: tile
+entity: input_select.scene
+features:
+  - type: custom:visual-select-feature
+    options:
+      - option: Film
+        icon: mdi:movie
+```
+
+It takes the card's options, except `name`. `entity` is the tile's, unless it's set. Two defaults differ, as a tile has one low row for each feature:
+
+- `layout` is `chips`, on one line that scrolls sideways. With `expandable` it's `grid`, for the options over the page.
+- `expand_mode` is `dialog`.
+
+A `grid` with `show_label: false` fits in the row as well. Everything else needs the tile's height set to automatic (`grid_options: rows: auto`). In a tile with a fixed height that's too low, it's one line that scrolls sideways, and opens over the page.
+
 ## Blinds
 
 ```yaml

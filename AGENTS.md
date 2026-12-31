@@ -1,18 +1,19 @@
 # Visual cards
 
-Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blinds-card`, in Lit and TypeScript, built into one module, `dist/visual-cards.js`.
+Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blinds-card`, and a tile feature, `custom:visual-select-feature`, in Lit and TypeScript, built into one module, `dist/visual-cards.js`.
 
 ## Layout
 
 - `src/visual-cards.ts`: the entry point
 - `src/cards/`: the two cards
-- `src/controls/options.ts`: the radio group both cards use, with its opening and closing
+- `src/features/`: the tile feature
+- `src/controls/options.ts`: the radio group the cards and the feature use, with its opening and closing
 - `src/controls/rest.ts`: the time after opening or closing in which no press counts
 - `src/controls/swipe.ts`: the row of options that scrolls sideways
 - `src/controls/slider.ts`: the slider behind every control, with the rules for touch
 - `src/controls/settle.ts`: what was asked for, until Home Assistant catches up
 - `src/drawing/`: `geometry.ts` places the slats, `picture.ts` draws small pictures and `window.ts` the large one
-- `src/editor/`: the cards' editors. `select-editor.ts` holds a select's own fields, for every card that shows one, `config.ts` changes a config and `words.ts` holds every word they show
+- `src/editor/`: the editors of the cards and the feature. `select-editor.ts` holds a select's own fields, for every card that shows one, `config.ts` changes a config and `words.ts` holds every word they show
 - `src/parts.ts`: how a cover is read and moved
 - `src/ha/types.ts`: the parts of the frontend's `hass` the cards use
 

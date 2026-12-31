@@ -49,6 +49,10 @@ export const words = {
   allShown: "Every option is shown when closed, so there's nothing to open.",
   tooLow:
     "The card has a fixed height. If there's no room to open in place, it opens over the page.",
+  tileHeight:
+    "This needs more than one line: set the tile's height to automatic. With a fixed height, it's shown as one line.",
+  tileOpens:
+    "This needs more than one line: set the tile's height to automatic. With a fixed height, it's closed to one line and opens over the page.",
 
   selectName: "Title",
   columns: "Options in a row",

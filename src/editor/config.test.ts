@@ -195,3 +195,18 @@ it("saves how a select opens, and gives the config back", () => {
 
   expect(JSON.stringify(config)).toBe(JSON.stringify(written));
 });
+
+it("has other defaults in a tile", () => {
+  const written: SelectConfig = { entity: "select.scene" };
+
+  expect(withLook(written, { ...written, layout: "chips" }, true)).toEqual(
+    written
+  );
+  expect(withLook(written, { ...written, layout: "grid" }, true)).toEqual({
+    ...written,
+    layout: "grid",
+  });
+  expect(
+    withLook(written, { ...written, expand_mode: "inline" }, true)
+  ).toEqual({ ...written, expand_mode: "inline" });
+});

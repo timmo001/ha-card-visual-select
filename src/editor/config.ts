@@ -7,7 +7,11 @@
 import type { HassEntity } from "home-assistant-js-websocket";
 import type { BlindsCardConfig } from "../cards/blinds-card";
 import type { VisualSelectCardConfig } from "../cards/visual-select-card";
-import type { OptionConfig, SelectConfig } from "../controls/options";
+import {
+  defaultLayout,
+  type OptionConfig,
+  type SelectConfig,
+} from "../controls/options";
 import type { HomeAssistant } from "../ha/types";
 import {
   partPosition,
@@ -61,17 +65,18 @@ export const withForm = <Config extends object>(
 };
 
 /** What a select looks like when the config doesn't say. */
-export const LOOK = {
-  layout: "grid",
-  show_label: true,
-  show_picture: true,
-  picture_size: "medium",
-  expandable: false,
-  expand_mode: "inline",
-  close_on_select: true,
-  expanded: false,
-  collapsed_count: 0,
-} as const satisfies Partial<SelectConfig>;
+export const lookDefaults = (config: SelectConfig, tile = false) =>
+  ({
+    layout: defaultLayout(config, tile),
+    show_label: true,
+    show_picture: true,
+    picture_size: "medium",
+    expandable: false,
+    expand_mode: tile ? "dialog" : "inline",
+    close_on_select: true,
+    expanded: false,
+    collapsed_count: 0,
+  }) as const satisfies Partial<SelectConfig>;
 
 /**
  * A changed look to save. What's put back to the default leaves the config, and
@@ -80,8 +85,10 @@ export const LOOK = {
  */
 export const withLook = <Config extends SelectConfig>(
   before: Config,
-  after: Config
+  after: Config,
+  tile = false
 ): Config => {
+  const defaults = lookDefaults(after, tile);
   let result = after;
 
   for (const key of [
@@ -95,7 +102,7 @@ export const withLook = <Config extends SelectConfig>(
     "expanded",
     "collapsed_count",
   ] as const) {
-    if (after[key] !== before[key] && after[key] === LOOK[key]) {
+    if (after[key] !== before[key] && after[key] === defaults[key]) {
       result = withValue(result, key, undefined);
     }
   }

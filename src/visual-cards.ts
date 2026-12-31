@@ -1,11 +1,12 @@
 /**
- * The bundle's entry point: registers both cards and lists them in the card
- * picker.
+ * The bundle's entry point: registers both cards and the tile feature, and
+ * lists them where Home Assistant offers them.
  *
  * @packageDocumentation
  */
 import "./cards/blinds-card";
 import "./cards/visual-select-card";
+import { isSupported } from "./features/visual-select-feature";
 
 window.customCards ??= [];
 
@@ -23,5 +24,14 @@ window.customCards.push(
     preview: true,
   }
 );
+
+window.customCardFeatures ??= [];
+
+window.customCardFeatures.push({
+  type: "visual-select-feature",
+  name: "Visual select",
+  configurable: true,
+  isSupported,
+});
 
 console.info(`VISUAL-CARDS ${__VERSION__}`);

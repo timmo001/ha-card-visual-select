@@ -9,6 +9,7 @@ import { html, nothing } from "lit";
 import {
   canOpen,
   expandMode,
+  fitsTileRow,
   hasPicture,
   lookOf,
   orderedOptions,
@@ -20,7 +21,7 @@ import type { HomeAssistant } from "../ha/types";
 import type { PartConfig, Slats } from "../parts";
 import { slatsChoice, wordChoice } from "./choices";
 import {
-  LOOK,
+  lookDefaults,
   withFirstSlide,
   withLook,
   withOptions,
@@ -109,19 +110,30 @@ const COLLAPSED_COUNT: Field<SelectConfig> = {
 
 /** Where the select is shown. */
 export interface Place {
+  /** In a tile, with one low row for it and other defaults. */
+  tile?: boolean;
   /** In a card that can't grow. */
   fixed?: boolean;
 }
 
 /** Only the fields that change something as the select is shown now. */
-const lookFields = (config: SelectConfig): Field<SelectConfig>[] => {
-  const { layout, pictures } = lookOf(config);
+const lookFields = (
+  config: SelectConfig,
+  tile?: boolean
+): Field<SelectConfig>[] => {
+  const { layout, labels, pictures } = lookOf(config, tile);
   const pictured = config.options?.some(hasPicture) ?? false;
 
   return [
     ...(layout === "grid" || layout === "list" ? [COLUMNS] : []),
     ...(pictured ? SHOWN : []),
-    ...(pictured && pictures && layout !== "chips" ? [SIZE] : []),
+    ...(pictured &&
+    pictures &&
+    layout !== "chips" &&
+    // In a tile's row there's one size
+    (labels || !tile || config.expandable)
+      ? [SIZE]
+      : []),
     COLOR,
   ];
 };
@@ -129,9 +141,10 @@ const lookFields = (config: SelectConfig): Field<SelectConfig>[] => {
 const lookPanel = <Config extends SelectConfig>(
   hass: HomeAssistant,
   config: Config,
-  change: (config: Config) => void
+  change: (config: Config) => void,
+  tile?: boolean
 ) => {
-  const { layout } = lookOf(config);
+  const { layout } = lookOf(config, tile);
 
   return html`<visual-cards-panel
     .header=${words.layout}
@@ -145,7 +158,7 @@ const lookPanel = <Config extends SelectConfig>(
       layout,
       (way) => change({ ...config, layout: way })
     )}
-    ${form<Config>(hass, config, lookFields(config), change, LOOK)}
+    ${form<Config>(hass, config, lookFields(config, tile), change, lookDefaults(config, tile))}
   </visual-cards-panel>`;
 };
 
@@ -153,10 +166,11 @@ const openPanel = <Config extends SelectConfig>(
   hass: HomeAssistant,
   config: Config,
   change: (config: Config) => void,
-  { fixed }: Place
+  { tile, fixed }: Place
 ) => {
-  const mode = expandMode(config);
+  const mode = expandMode(config, tile);
   const { expandable, collapsed_count } = config;
+  const shown = lookDefaults(config, tile);
 
   const count = orderedOptions(
     config.options,
@@ -186,7 +200,7 @@ const openPanel = <Config extends SelectConfig>(
         },
       ],
       change,
-      LOOK
+      shown
     )}
     ${
       expandable
@@ -202,7 +216,7 @@ const openPanel = <Config extends SelectConfig>(
             config,
             [CLOSE_ON_SELECT, ...(mode === "inline" ? [EXPANDED] : [])],
             change,
-            LOOK
+            shown
           )}
           ${form<Config>(hass, config, [COLLAPSED_COUNT], change)}
           ${note ? html`<p>${note}</p>` : nothing}`
@@ -222,13 +236,15 @@ export const selectFields = <Config extends SelectConfig>(
   change: (config: Config) => void,
   place: Place = {}
 ) => {
-  const changed = (after: Config) => change(withLook(config, after));
+  const { tile } = place;
+  const changed = (after: Config) => change(withLook(config, after, tile));
 
   return html`${first.length ? form<Config>(hass, config, first, change) : nothing}
   ${
     config.entity
-      ? html`${lookPanel(hass, config, changed)}
+      ? html`${lookPanel(hass, config, changed, tile)}
         ${openPanel(hass, config, changed, place)}
+        ${tile && !fitsTileRow(config) ? html`<p>${config.expandable ? words.tileOpens : words.tileHeight}</p>` : nothing}
         ${form<Config>(hass, config, [SELECTED_TAP], change)}`
       : nothing
   }`;
