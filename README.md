@@ -1,8 +1,8 @@
 # Visual cards
 
-Two Home Assistant dashboard cards in one install, both with a visual editor.
+Two Home Assistant dashboard cards and a tile feature in one install, all with a visual editor.
 
-**Visual select** is for a select whose options are easier to tell apart by sight than by name, such as scenes or the settings of a blind. An option can have an icon, your own image or a drawing of a blind.
+**Visual select** is for a select whose options are easier to tell apart by sight than by name, such as scenes or the settings of a blind. An option can have an icon, your own image or a drawing of a blind. It can also be a feature of a tile.
 
 | Light                                                                                                                                                                                                                                      | Dark                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,13 +42,11 @@ The Marketplace adds the dashboard resource for you.
 
 Edit a dashboard, select **Add card** and pick **Visual select** or **Blinds** under the community cards.
 
-![The blinds card's editor with the option Shade open: a label, a drawing of its slats, a slider for the left and the right half, and the card beside it](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/editor.png)
+![The blinds card's editor with the option Shade open: a label, an icon, a color, an image, a drawing of its slats, a slider for the left and the right half, and the card beside it](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/editor.png)
 
-- **Both cards:** pick the select, then put its options in order, rename them or hide them. Set how far each cover goes in an option's picture, or take it from where the blinds are now.
-- **Visual select:** give an option an icon, a color or an image, with another image for dark mode, and choose how many options fit in a row.
+- **Both cards:** pick the select, then put its options in order, rename them or hide them. Give an option an icon, a color or an image, with another image for dark mode. Set how far each cover goes in an option's picture, or take it from where the blinds are now.
+- **How it looks and opens:** choose a grid, a row, a list or chips, what each option shows, and whether the select closes to the picked option.
 - **Blinds:** add the covers, say whether each one turns the slats or moves them to the side, and choose the look and the direction of the slats.
-
-In the blinds card, an option's icon, image and color, and the setting's `columns`, have no field in the editor yet, so set them in YAML.
 
 Changing a picture in the editor never moves a blind.
 
@@ -86,9 +84,31 @@ options:
 | `expanded`            | `true` starts open when the page loads, in place only                                                                                                                              |
 | `slats`, `parts`      | Only for `picture`, as in the blinds card. Without `parts`, every cover in a picture turns slats                                                                                   |
 
+### Ways to show it
+
+`layout` sets how the options are laid out, and `show_label`, `show_picture` and `picture_size` what each one shows.
+
+| Light                                                                                                                                                                                                                                                   | Dark                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Four visual select cards with the same six scenes, as a grid, a row that scrolls sideways, a list in two columns and chips, each with Film picked](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/ways-to-show-light.png) | ![The same cards in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/ways-to-show-dark.png) |
+
 A `row` starts at the picked option. Swipe it, drag it with the mouse or use the arrow keys: only a tap, a click, Enter or Space picks.
 
-For 0.4 seconds after it opens or closes, no press counts anywhere on the page, as other things are under the finger then.
+### Open and close it
+
+With `expandable: true` the card closes to the picked option. A tap opens it, in place or over the page, and a pick closes it again. Escape closes it too, and so does the browser's back button when it's open over the page.
+
+| Light                                                                                                                                                                                                                       | Dark                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| ![The same visual select card twice: closed, with only the picked scene Film, and open in place, with all six scenes](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/open-and-closed-light.png) | ![The same cards in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/open-and-closed-dark.png) |
+
+Just after it opens or closes, other things are under your finger than a moment ago. So that a second tap doesn't move anything:
+
+- For 0.4 seconds after a select opens or closes, presses on other cards don't count either, Stop buttons of other cards included. Closing it with Escape has no such wait.
+- Options that have just appeared take no press for 0.6 seconds.
+- The blinds card's own Stop buttons always work.
+
+### Draw a blind
 
 An option's `picture` lists where each cover goes, and the card draws the blind like that:
 
@@ -100,7 +120,7 @@ picture:
 
 ### In a tile
 
-The same select as a feature of a tile, for a `select` or `input_select`. Add "Visual select" to the tile's features, or in YAML:
+The same select as a feature of a tile, for a `select` or `input_select`. Add **Visual select** to the tile's features, or in YAML:
 
 ```yaml
 type: tile
@@ -111,6 +131,10 @@ features:
       - option: Film
         icon: mdi:movie
 ```
+
+| Light                                                                                                                                                                                                                       | Dark                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| ![Three tiles with the feature: a row of chips, six icons without names, and one that is closed to the picked option of a blind](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/tile-light.png) | ![The same tiles in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/tile-dark.png) |
 
 It takes the card's options, except `name`. `entity` is the tile's, unless it's set. Two defaults differ, as a tile has one low row for each feature:
 
