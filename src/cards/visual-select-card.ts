@@ -143,6 +143,18 @@ export class VisualSelectCard extends LitElement {
     .name:focus-visible {
       outline: 2px solid var(--primary-color);
     }
+    /* For a finger, 44 px, into the space around it */
+    @media (any-pointer: coarse) {
+      .name {
+        position: relative;
+        z-index: 1;
+        box-sizing: border-box;
+        min-width: 44px;
+        min-height: 44px;
+        margin-block: -10px -8px;
+        padding-block: 12px;
+      }
+    }
   `;
 }
 
