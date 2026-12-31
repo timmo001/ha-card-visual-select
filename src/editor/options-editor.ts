@@ -96,6 +96,13 @@ const STATES = (
   };
 };
 
+/** Without a state to check yet, an option still shows all the time. */
+const isConditional = ({ visibility }: OptionConfig) => {
+  const fields = stateFields(visibility);
+
+  return !fields || Boolean(fields.states?.length);
+};
+
 /** The address of an uploaded image says nothing to a person. */
 const isUploaded = (address: string) =>
   /^\/api\/image\/serve\/[\da-f]{32}\//.test(address);
@@ -220,7 +227,7 @@ export class VisualCardsOptionsEditor extends LitElement {
         [gone && words.gone, out && words.notListed, name !== own && own]
           .filter(Boolean)
           .join(" · ") || undefined,
-      summary: listOf(config.visibility).length ? words.sometimes : undefined,
+      summary: isConditional(config) ? words.sometimes : undefined,
       picture: this._renderSmall(config),
       button: gone
         ? {
@@ -313,7 +320,7 @@ export class VisualCardsOptionsEditor extends LitElement {
     return html`<ha-expansion-panel
       outlined
       .header=${words.visibility}
-      .secondary=${listOf(visibility).length ? words.sometimes : words.always}
+      .secondary=${isConditional(config) ? words.sometimes : words.always}
     >
       <div class="images">
         ${
