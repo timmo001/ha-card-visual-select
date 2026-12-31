@@ -109,7 +109,7 @@ export class BlindsCard extends LitElement {
   private _pending = new Map<string, PendingPosition>();
 
   public setConfig(config: BlindsCardConfig): void {
-    if (!Array.isArray(config.parts) || !config.parts.length) {
+    if (!Array.isArray(config.parts)) {
       throw new Error("Set parts to a list of covers");
     }
 
@@ -258,7 +258,12 @@ export class BlindsCard extends LitElement {
             ></visual-cards-options>`
           : nothing
       }
-      ${layout === "drawing" ? this._renderDrawing(config, parts) : nothing}
+      ${parts.length ? nothing : html`<p>Add a cover in the editor.</p>`}
+      ${
+        layout === "drawing" && parts.length
+          ? this._renderDrawing(config, parts)
+          : nothing
+      }
       ${
         layout === "sliders"
           ? html`<div class="columns">

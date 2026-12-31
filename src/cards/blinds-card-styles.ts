@@ -17,6 +17,12 @@ export const blindsCardStyles = css`
     --visual-cards-color: var(--blinds-color);
   }
 
+  p {
+    margin: 0;
+    padding: 2px;
+    color: var(--secondary-text-color);
+  }
+
   .columns {
     display: flex;
     gap: 8px;

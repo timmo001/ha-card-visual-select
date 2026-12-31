@@ -43,7 +43,11 @@ export class VisualSelectCard extends LitElement {
   private _parts: PartConfig[] = [];
 
   public setConfig(config: VisualSelectCardConfig): void {
-    checkSelect(config);
+    // The card picker's first config, in a home without a list
+    if (config.entity !== "") {
+      checkSelect(config);
+    }
+
     this._config = config;
     this._parts = config.parts ?? picturedParts(config);
   }
@@ -77,6 +81,10 @@ export class VisualSelectCard extends LitElement {
     }
 
     const { entity, name } = this._config;
+
+    if (!entity) {
+      return html`<ha-card><p>Pick a list in the editor.</p></ha-card>`;
+    }
 
     const title =
       name ?? this.hass.states[entity]?.attributes.friendly_name ?? entity;
@@ -126,6 +134,11 @@ export class VisualSelectCard extends LitElement {
       line-height: 20px;
       text-align: start;
       cursor: pointer;
+    }
+    p {
+      margin: 0;
+      padding: 2px;
+      color: var(--secondary-text-color);
     }
     .name:focus-visible {
       outline: 2px solid var(--primary-color);
