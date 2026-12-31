@@ -9,17 +9,27 @@ import { customElement, property, query } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { HomeAssistant } from "../ha/types";
 import { isAvailable, type PartConfig } from "../parts";
-import { moved, suggestKind } from "./config";
-import { form } from "./form";
+import { moved, suggestKind, withValue } from "./config";
+import { form, type Field } from "./form";
 import "./rows";
 import type { Row, VisualCardsRows } from "./rows";
 import { words } from "./words";
+
+const INVERT: Field<PartConfig> = {
+  name: "invert",
+  label: words.invert,
+  helper: words.invertHint,
+  selector: { boolean: {} },
+};
 
 @customElement("visual-cards-parts-editor")
 export class VisualCardsPartsEditor extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
 
   @property({ attribute: false }) public parts: PartConfig[] = [];
+
+  /** The card moves them, and doesn't only draw them. */
+  @property({ type: Boolean }) public moves = false;
 
   @query("visual-cards-rows") private _rows!: VisualCardsRows;
 
@@ -95,7 +105,10 @@ export class VisualCardsPartsEditor extends LitElement {
         : stateObj
           ? this.hass.formatEntityState(stateObj)
           : words.notFound,
-      summary: words.kinds[part.kind],
+      summary: [
+        words.kinds[part.kind],
+        ...(this.moves && part.invert === true ? [words.inverted] : []),
+      ].join(", "),
       button: {
         label: words.remove(name),
         path: mdiClose,
@@ -136,11 +149,19 @@ export class VisualCardsPartsEditor extends LitElement {
                 },
               },
             },
+            ...(this.moves ? [INVERT] : []),
           ],
-          (changed) =>
+          (changed) => {
+            const saved = withValue(
+              changed,
+              "invert",
+              changed.invert === false ? undefined : changed.invert
+            );
+
             this._change(
-              this.parts.map((other, at) => (at === index ? changed : other))
-            )
+              this.parts.map((other, at) => (at === index ? saved : other))
+            );
+          }
         ),
     };
   }

@@ -5,7 +5,7 @@
  */
 import { html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
-import type { Slats } from "../parts";
+import type { Slats, StackSide } from "../parts";
 import { words } from "./words";
 
 /** A gray that reads on a light and on a dark dialog: an image has no theme. */
@@ -26,6 +26,8 @@ const IMAGES = {
   ),
   horizontal: image('<path d="M14 6h36M14 15h36M14 24h36M14 33h36"/>'),
   vertical: image('<path d="M10 5h44M16 12v23M26 12v23M36 12v23M46 12v23"/>'),
+  left: image('<path d="M10 5h44M13 12v23M19 12v23M25 12v23M31 12v23"/>'),
+  right: image('<path d="M10 5h44M33 12v23M39 12v23M45 12v23M51 12v23"/>'),
 };
 
 /**
@@ -100,6 +102,18 @@ export const slatsChoice = (
     words.slats,
     words.slatsOptions,
     ["horizontal", "vertical"],
+    picked,
+    change
+  );
+
+export const stackSideChoice = (
+  picked: StackSide = "left",
+  change: (side: StackSide) => void
+) =>
+  pictureChoice(
+    words.stackSide,
+    words.stackSides,
+    ["left", "right"],
     picked,
     change
   );

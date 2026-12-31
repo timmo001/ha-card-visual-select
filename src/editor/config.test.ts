@@ -10,11 +10,13 @@ import {
   withFirstSlide,
   withForm,
   withAsking,
+  withBlinds,
   withCard,
   withConfirmation,
   withLook,
   withPosition,
   withStateFields,
+  type BlindsConfig,
 } from "./config";
 
 const AVAILABLE = ["Open", "Halfway", "Closed"];
@@ -281,6 +283,41 @@ it("drops the icon and the actions of a title that's gone", () => {
     icon: "mdi:sofa",
     hold_action: { action: "toggle" },
   });
+});
+
+it("drops what the blinds card no longer shows, and what it does anyway", () => {
+  const written: BlindsConfig = {
+    type: "custom:blinds-card",
+    slats: "vertical",
+    stack_side: "right",
+    parts: [{ entity: "cover.slats", kind: "tilt" }],
+    setting: { entity: "select.scene" },
+    setting_position: "bottom",
+    show_stop: false,
+    show_ticks: false,
+  };
+
+  const { stack_side, show_ticks, ...across } = {
+    ...written,
+    slats: "horizontal" as const,
+  };
+
+  expect(withBlinds(written, { ...across, stack_side, show_ticks })).toEqual(
+    across
+  );
+
+  const { setting, setting_position, show_stop, ...bare } = written;
+
+  expect(withBlinds(written, { ...bare, setting_position, show_stop })).toEqual(
+    { ...bare, show_stop }
+  );
+  expect(
+    withBlinds(written, {
+      ...written,
+      setting_position: "top",
+      show_stop: true,
+    })
+  ).toEqual({ ...bare, setting });
 });
 
 describe("asking before a pick", () => {

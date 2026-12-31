@@ -19,7 +19,7 @@ import {
 } from "../controls/options";
 import { historyDays, needsHistory, SORTS, sortOf } from "../controls/order";
 import type { HomeAssistant } from "../ha/types";
-import type { PartConfig, Slats } from "../parts";
+import type { PartConfig, Slats, StackSide } from "../parts";
 import { slatsChoice, wordChoice } from "./choices";
 import {
   lookDefaults,
@@ -377,7 +377,7 @@ export const pictureCovers = <
 export const selectOptions = <Config extends SelectConfig>(
   hass: HomeAssistant,
   config: Config,
-  drawn: { parts?: PartConfig[]; slats?: Slats },
+  drawn: { parts?: PartConfig[]; slats?: Slats; stack_side?: StackSide },
   change: (config: Config) => void
 ) =>
   html`<section>
@@ -391,6 +391,7 @@ export const selectOptions = <Config extends SelectConfig>(
       .fixed=${sortOf(config) !== "custom"}
       .parts=${drawn.parts ?? picturedParts(config)}
       .slats=${drawn.slats ?? "horizontal"}
+      .stackSide=${drawn.stack_side}
       @options-changed=${(ev: CustomEvent<{ options: OptionConfig[] }>) =>
         change(withOptions(config, ev.detail.options))}
     ></visual-cards-options-editor>

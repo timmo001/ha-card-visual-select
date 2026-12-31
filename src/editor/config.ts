@@ -301,6 +301,60 @@ export const withCard = <Config extends TitleConfig & BackgroundConfig>(
   return result;
 };
 
+/** The card can't do without its covers, but the editor starts there. */
+export type BlindsConfig = Omit<BlindsCardConfig, "parts"> & {
+  parts?: PartConfig[];
+};
+
+export const BLINDS_DEFAULTS = {
+  setting_position: "top",
+  stack_side: "left",
+  show_name: true,
+  show_position: true,
+  show_stop: true,
+  show_ticks: true,
+} as const satisfies Partial<BlindsConfig>;
+
+/** The marks are on a slider that turns slats, and not every look has one. */
+export const hasTicks = ({ layout, slats, parts = [] }: BlindsConfig) =>
+  ((layout ?? "drawing") !== "drawing" || slats === "vertical") &&
+  parts.some(({ kind }) => kind === "tilt");
+
+/** As `withLook`, for what only the blinds card has. */
+export const withBlinds = (
+  before: BlindsConfig,
+  after: BlindsConfig
+): BlindsConfig => {
+  let result = after;
+
+  for (const key of [
+    "setting_position",
+    "stack_side",
+    "show_name",
+    "show_position",
+    "show_stop",
+    "show_ticks",
+  ] as const) {
+    if (after[key] !== before[key] && after[key] === BLINDS_DEFAULTS[key]) {
+      result = withValue(result, key, undefined);
+    }
+  }
+
+  if (before.setting && !after.setting) {
+    result = withValue(result, "setting_position", undefined);
+  }
+
+  if (before.slats === "vertical" && after.slats !== "vertical") {
+    result = withValue(result, "stack_side", undefined);
+  }
+
+  if (hasTicks(before) && !hasTicks(after)) {
+    result = withValue(result, "show_ticks", undefined);
+  }
+
+  return result;
+};
+
 export const moved = <Item>(items: Item[], from: number, to: number) => {
   const result = [...items];
   result.splice(to, 0, ...result.splice(from, 1));

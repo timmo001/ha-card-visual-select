@@ -172,9 +172,10 @@ const ICON: Field<TitleConfig> = {
 const backgroundOf = ({ background }: BackgroundConfig) =>
   background === "none" ? "none" : "card";
 
-const cardSummary = (config: TitleConfig & BackgroundConfig) =>
+/** `own` is what a card asks in place of whether its title is shown. */
+const cardSummary = (config: TitleConfig & BackgroundConfig, own: boolean) =>
   [
-    config.show_name === false && words.noTitle,
+    own ? config.name : config.show_name === false && words.noTitle,
     config.show_icon === true && words.withIcon,
     backgroundOf(config) === "none" && words.backgrounds.none,
   ]
@@ -184,7 +185,8 @@ const cardSummary = (config: TitleConfig & BackgroundConfig) =>
 export const cardPanel = <Config extends TitleConfig & BackgroundConfig>(
   hass: HomeAssistant,
   config: Config,
-  change: (config: Config) => void
+  change: (config: Config) => void,
+  own?: Field<Config>[]
 ) => {
   const changed = (after: Config) => change(withCard(config, after));
 
@@ -192,12 +194,16 @@ export const cardPanel = <Config extends TitleConfig & BackgroundConfig>(
     <visual-cards-panel
       .header=${words.card}
       .icon=${mdiCardOutline}
-      .summary=${cardSummary(config)}
+      .summary=${cardSummary(config, own !== undefined)}
     >
       ${form<Config>(
         hass,
         config,
-        [SHOW_NAME, SHOW_ICON, ...(config.show_icon === true ? [ICON] : [])],
+        [
+          ...(own ?? [SHOW_NAME]),
+          SHOW_ICON,
+          ...(config.show_icon === true ? [ICON] : []),
+        ],
         changed,
         CARD_DEFAULTS
       )}

@@ -12,7 +12,7 @@ import type { OptionConfig } from "../controls/options";
 import type { Confirmation } from "../controls/question";
 import { settingPicture } from "../drawing/picture";
 import type { HomeAssistant } from "../ha/types";
-import type { PartConfig, Slats } from "../parts";
+import type { PartConfig, Slats, StackSide } from "../parts";
 import {
   moved,
   optionRows,
@@ -120,6 +120,8 @@ export class VisualCardsOptionsEditor extends LitElement {
   @property({ attribute: false }) public parts: PartConfig[] = [];
 
   @property() public slats: Slats = "horizontal";
+
+  @property({ attribute: false }) public stackSide?: StackSide;
 
   /** The card leaves out what the config doesn't name. */
   @property({ type: Boolean }) public onlyListed = false;
@@ -278,7 +280,7 @@ export class VisualCardsOptionsEditor extends LitElement {
     icon,
   }: OptionConfig) {
     if (picture) {
-      return settingPicture(picture, this.parts, this.slats);
+      return settingPicture(picture, this.parts, this.slats, this.stackSide);
     }
 
     if (image) {
@@ -424,7 +426,7 @@ export class VisualCardsOptionsEditor extends LitElement {
 
     return html`<div class="drawing ${picture ? "" : "none"}">
         <div class="large">
-          ${settingPicture(drawn, this.parts, this.slats)}
+          ${settingPicture(drawn, this.parts, this.slats, this.stackSide)}
         </div>
         <div class="sliders" role="group" aria-label=${words.picture}>
           ${this.parts.map((part) => {
