@@ -6,6 +6,11 @@
  */
 import type { HassEntity } from "home-assistant-js-websocket";
 import type { BlindsCardConfig } from "../cards/blinds-card";
+import {
+  hasTitle,
+  type BackgroundConfig,
+  type TitleConfig,
+} from "../cards/title";
 import type { VisualSelectCardConfig } from "../cards/visual-select-card";
 import {
   defaultLayout,
@@ -15,7 +20,12 @@ import {
 } from "../controls/options";
 import { listOf, type Condition } from "../controls/conditions";
 import { HISTORY_DAYS, needsHistory } from "../controls/order";
-import type { HomeAssistant } from "../ha/types";
+import {
+  asksFirst,
+  questionText,
+  type Confirmation,
+} from "../controls/question";
+import type { ActionConfig, HomeAssistant } from "../ha/types";
 import {
   partPosition,
   turnsSlats,
@@ -74,6 +84,7 @@ export const lookDefaults = (config: SelectConfig, tile = false) =>
     show_label: true,
     show_picture: true,
     picture_size: "medium",
+    color_unselected: false,
     expandable: false,
     expand_mode: tile ? "dialog" : "inline",
     close_on_select: true,
@@ -104,6 +115,7 @@ export const withLook = <Config extends SelectConfig>(
     "show_label",
     "show_picture",
     "picture_size",
+    "color_unselected",
     "expandable",
     "expand_mode",
     "close_on_select",
@@ -144,6 +156,146 @@ export const withLook = <Config extends SelectConfig>(
     } else if (before.show_label !== false) {
       result = withValue(result, "show_picture", undefined);
     }
+  }
+
+  if (before.show_picture !== false && result.show_picture === false) {
+    drop("color_unselected");
+  }
+
+  return result;
+};
+
+interface Actions {
+  selected_tap_action?: ActionConfig;
+  option_hold_action?: ActionConfig;
+  option_double_tap_action?: ActionConfig;
+  tap_action?: ActionConfig;
+  hold_action?: ActionConfig;
+  double_tap_action?: ActionConfig;
+}
+
+const DEFAULT_ACTIONS = {
+  selected_tap_action: "none",
+  option_hold_action: "none",
+  option_double_tap_action: "none",
+  tap_action: "more-info",
+  hold_action: "none",
+  double_tap_action: "none",
+} as const satisfies Record<keyof Actions, string>;
+
+/** What happens anyway doesn't need saying. */
+export const withoutDefaultActions = <Config extends Actions>(
+  config: Config
+): Config => {
+  let result = config;
+
+  for (const key of [
+    "selected_tap_action",
+    "option_hold_action",
+    "option_double_tap_action",
+    "tap_action",
+    "hold_action",
+    "double_tap_action",
+  ] as const) {
+    if (
+      JSON.stringify(config[key]) ===
+      JSON.stringify({ action: DEFAULT_ACTIONS[key] })
+    ) {
+      result = withValue<Config, keyof Config>(result, key, undefined);
+    }
+  }
+
+  return result;
+};
+
+/** A confirmation as two fields. */
+export interface Asking {
+  asks: boolean;
+  question?: string;
+}
+
+export const askingOf = (confirmation: Confirmation | undefined): Asking => ({
+  asks: asksFirst(confirmation),
+  question: questionText(confirmation),
+});
+
+/** Nothing when it comes to the same as `inherited`, which counts without it. */
+export const withAsking = (
+  confirmation: Confirmation | undefined,
+  { asks, question }: Asking,
+  inherited: Confirmation = false
+): Confirmation | undefined => {
+  const written = asks && (question || true);
+
+  // Written as in a dashboard action, with keys this doesn't know
+  const after =
+    written && confirmation instanceof Object
+      ? withValue(confirmation, "text", question)
+      : written;
+
+  return JSON.stringify(after) === JSON.stringify(inherited)
+    ? undefined
+    : after;
+};
+
+/** Options that said the same, or that didn't want to be asked, needn't. */
+export const withConfirmation = <Config extends SelectConfig>(
+  config: Config,
+  confirmation: Confirmation | undefined
+): Config => {
+  const result = withValue<Config, "confirmation">(
+    config,
+    "confirmation",
+    confirmation
+  );
+
+  const same = JSON.stringify(confirmation ?? false);
+
+  return config.options?.some(
+    (option) => JSON.stringify(option.confirmation) === same
+  )
+    ? {
+        ...result,
+        options: config.options.map((option) =>
+          JSON.stringify(option.confirmation) === same
+            ? withValue(option, "confirmation", undefined)
+            : option
+        ),
+      }
+    : result;
+};
+
+export const CARD_DEFAULTS = {
+  show_name: true,
+  show_icon: false,
+  background: "card",
+} as const satisfies TitleConfig & BackgroundConfig;
+
+/** As `withLook`, for the title and the background of a card. */
+export const withCard = <Config extends TitleConfig & BackgroundConfig>(
+  before: Config,
+  after: Config
+): Config => {
+  let result = after;
+
+  const drop = (...keys: (keyof (TitleConfig & BackgroundConfig))[]) => {
+    for (const key of keys) {
+      result = withValue<Config, keyof Config>(result, key, undefined);
+    }
+  };
+
+  for (const key of ["show_name", "show_icon", "background"] as const) {
+    if (after[key] !== before[key] && after[key] === CARD_DEFAULTS[key]) {
+      drop(key);
+    }
+  }
+
+  if (before.show_icon && !after.show_icon) {
+    drop("icon");
+  }
+
+  if (hasTitle(before) && !hasTitle(after)) {
+    drop("tap_action", "hold_action", "double_tap_action");
   }
 
   return result;

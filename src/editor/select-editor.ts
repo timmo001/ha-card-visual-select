@@ -79,10 +79,10 @@ const COLOR: Field<SelectConfig> = {
   selector: { ui_color: {} },
 };
 
-const SELECTED_TAP: Field<SelectConfig> = {
-  name: "selected_tap_action",
-  label: words.selectedTap,
-  selector: { ui_action: { default_action: "none" } },
+const COLOR_UNSELECTED: Field<SelectConfig> = {
+  name: "color_unselected",
+  label: words.colorUnselected,
+  selector: { boolean: {} },
 };
 
 const EXPANDABLE: Field<SelectConfig> = {
@@ -155,6 +155,10 @@ export interface Place {
   fixed?: boolean;
 }
 
+/** An image keeps its own colors. */
+const takesColor = ({ picture, image, icon }: OptionConfig) =>
+  Boolean(picture ?? (!image && icon));
+
 /** Only the fields that change something as the select is shown now. */
 const lookFields = (
   config: SelectConfig,
@@ -174,6 +178,7 @@ const lookFields = (
       ? [SIZE]
       : []),
     COLOR,
+    ...(pictures && config.options?.some(takesColor) ? [COLOR_UNSELECTED] : []),
   ];
 };
 
@@ -324,8 +329,7 @@ export const selectFields = <Config extends SelectConfig>(
       ? html`${lookPanel(hass, config, changed, tile)}
         ${openPanel(hass, config, changed, place)}
         ${tile && !fitsTileRow(config) ? html`<p>${config.expandable ? words.tileOpens : words.tileHeight}</p>` : nothing}
-        ${orderPanel(hass, config, changed)}
-        ${form<Config>(hass, config, [SELECTED_TAP], change)}`
+        ${orderPanel(hass, config, changed)}`
       : nothing
   }`;
 };
@@ -383,6 +387,7 @@ export const selectOptions = <Config extends SelectConfig>(
       .entity=${config.entity}
       .options=${config.options}
       .onlyListed=${config.show_unlisted === false}
+      .confirmation=${config.confirmation}
       .fixed=${sortOf(config) !== "custom"}
       .parts=${drawn.parts ?? picturedParts(config)}
       .slats=${drawn.slats ?? "horizontal"}

@@ -16,6 +16,7 @@ import {
 import { withValue } from "./config";
 import { pictureCovers, selectFields, selectOptions } from "./select-editor";
 import { editorStyles } from "./styles";
+import { tapPanel } from "./tap-editor";
 
 type Config = VisualSelectFeatureConfig & SelectConfig;
 
@@ -68,6 +69,7 @@ export class VisualSelectFeatureEditor extends LitElement {
       </section>
       ${pictureCovers<Config>(hass, config, this._change)}
       ${selectOptions<Config>(hass, config, config, this._change)}
+      ${tapPanel<Config>(hass, config, this._change)}
     `;
   }
 

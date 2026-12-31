@@ -12,8 +12,13 @@ export const editorStyles = css`
     gap: 28px;
   }
   h3,
+  h4,
   p {
     margin: 0;
+  }
+  h4 {
+    font-size: inherit;
+    font-weight: var(--ha-font-weight-medium, 500);
   }
   h3 {
     font-size: var(--ha-font-size-l, 16px);

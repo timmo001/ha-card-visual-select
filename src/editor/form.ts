@@ -4,6 +4,7 @@
  * @module
  */
 import { html } from "lit";
+import type { BackgroundConfig, TitleConfig } from "../cards/title";
 import type { SelectConfig } from "../controls/options";
 import type { HomeAssistant } from "../ha/types";
 import { withForm } from "./config";
@@ -26,7 +27,7 @@ type Selector =
     }
   | { boolean: object }
   | { number: { mode: "box"; min: number; max: number } }
-  | { ui_action: { default_action: "none" } }
+  | { ui_action: { default_action: "none" | "more-info" } }
   | { text: object }
   | { object: object }
   | { icon: object }
@@ -42,8 +43,9 @@ export interface Field<Config> {
   selector: Selector;
 }
 
-/** A select's defaults are the same in every config that has one. */
-export type Shown<Config> = Partial<Config> | Partial<SelectConfig>;
+/** These have the same defaults in every config that has them. */
+export type Shown<Config> =
+  Partial<Config> | Partial<SelectConfig> | (TitleConfig & BackgroundConfig);
 
 /**
  * A form for some fields of a config. `shown` holds the defaults of fields the

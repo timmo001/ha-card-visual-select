@@ -9,6 +9,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { listOf, unknownConditions } from "../controls/conditions";
 import type { OptionConfig } from "../controls/options";
+import type { Confirmation } from "../controls/question";
 import { settingPicture } from "../drawing/picture";
 import type { HomeAssistant } from "../ha/types";
 import type { PartConfig, Slats } from "../parts";
@@ -28,6 +29,7 @@ import {
 import { form, type Field } from "./form";
 import "./rows";
 import type { Row } from "./rows";
+import { confirmationFields } from "./tap-editor";
 import { words } from "./words";
 
 const LABEL = (own: string): Field<OptionConfig> => ({
@@ -121,6 +123,9 @@ export class VisualCardsOptionsEditor extends LitElement {
 
   /** The card leaves out what the config doesn't name. */
   @property({ type: Boolean }) public onlyListed = false;
+
+  /** What the select asks before every pick. An option can differ. */
+  @property({ attribute: false }) public confirmation?: Confirmation;
 
   /** The order comes from something else. */
   @property({ type: Boolean }) public fixed = false;
@@ -254,6 +259,13 @@ export class VisualCardsOptionsEditor extends LitElement {
         ${form(this.hass, config, [LABEL(own)], change)}
         ${this._renderLooks(config, change)}
         ${this._renderVisibility(config, change)}
+        ${confirmationFields(
+          this.hass,
+          config.confirmation,
+          (confirmation) =>
+            change(withValue(config, "confirmation", confirmation)),
+          this.confirmation
+        )}
         ${this.parts.length ? this._renderPicture(config, change) : nothing}
       `,
     };

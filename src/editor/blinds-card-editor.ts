@@ -14,6 +14,7 @@ import "./parts-editor";
 import { layoutChoice, slatsChoice } from "./choices";
 import { listField, selectFields, selectOptions } from "./select-editor";
 import { editorStyles } from "./styles";
+import { tapPanel } from "./tap-editor";
 import { words } from "./words";
 
 /** The card can't do without its covers, but the editor starts there. */
@@ -95,7 +96,8 @@ export class BlindsCardEditor extends LitElement {
       </section>
       ${
         setting
-          ? selectOptions(hass, setting, { parts, slats }, changeSetting)
+          ? html`${selectOptions(hass, setting, { parts, slats }, changeSetting)}
+            ${tapPanel(hass, setting, changeSetting)}`
           : nothing
       }
     `;

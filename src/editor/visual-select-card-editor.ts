@@ -15,6 +15,7 @@ import {
   selectOptions,
 } from "./select-editor";
 import { editorStyles } from "./styles";
+import { cardPanel, tapPanel, titleActions } from "./tap-editor";
 import { words } from "./words";
 
 const TITLE = (own: string): Field<VisualSelectCardConfig> => ({
@@ -62,6 +63,8 @@ export class VisualSelectCardEditor extends LitElement {
       </section>
       ${pictureCovers(hass, config, this._change)}
       ${selectOptions(hass, config, config, this._change)}
+      ${tapPanel(hass, config, this._change, titleActions(hass, config, this._change))}
+      ${config.entity ? cardPanel(hass, config, this._change) : nothing}
     `;
   }
 

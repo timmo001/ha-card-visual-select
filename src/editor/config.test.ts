@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BlindsCardConfig } from "../cards/blinds-card";
+import type { BackgroundConfig, TitleConfig } from "../cards/title";
 import type { OptionConfig, SelectConfig } from "../controls/options";
 import {
   moved,
@@ -8,6 +9,9 @@ import {
   stateFields,
   withFirstSlide,
   withForm,
+  withAsking,
+  withCard,
+  withConfirmation,
   withLook,
   withPosition,
   withStateFields,
@@ -254,6 +258,54 @@ it("drops the days of history with the order that reads them", () => {
   });
   expect(withLook(written, { ...written, sort: "custom" })).toEqual({
     entity: "select.scene",
+  });
+});
+
+it("drops the icon and the actions of a title that's gone", () => {
+  const written: TitleConfig & BackgroundConfig = {
+    show_name: false,
+    show_icon: true,
+    icon: "mdi:sofa",
+    hold_action: { action: "toggle" },
+    background: "none",
+  };
+
+  expect(withCard(written, { ...written, show_icon: false })).toEqual({
+    show_name: false,
+    background: "none",
+  });
+  expect(
+    withCard(written, { ...written, show_name: true, background: "card" })
+  ).toEqual({
+    show_icon: true,
+    icon: "mdi:sofa",
+    hold_action: { action: "toggle" },
+  });
+});
+
+describe("asking before a pick", () => {
+  it("saves only what differs from the select", () => {
+    expect(withAsking(undefined, { asks: true })).toBe(true);
+    expect(withAsking(true, { asks: true, question: "Sure?" })).toBe("Sure?");
+    expect(withAsking("Sure?", { asks: false })).toBeUndefined();
+    expect(withAsking(undefined, { asks: false }, true)).toBe(false);
+    expect(withAsking(false, { asks: true }, true)).toBeUndefined();
+  });
+
+  it("leaves nothing on the options that no longer does anything", () => {
+    const written: SelectConfig = {
+      entity: "select.scene",
+      confirmation: true,
+      options: [
+        { option: "One", confirmation: false },
+        { option: "Two", confirmation: "Sure?" },
+      ],
+    };
+
+    expect(withConfirmation(written, undefined)).toEqual({
+      entity: "select.scene",
+      options: [{ option: "One" }, { option: "Two", confirmation: "Sure?" }],
+    });
   });
 });
 
