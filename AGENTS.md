@@ -8,7 +8,8 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 - `src/cards/`: the two cards
 - `src/features/`: the tile feature
 - `src/controls/options.ts`: the radio group the cards and the feature use, with its opening and closing
-- `src/controls/rest.ts`: the time after opening or closing in which no press counts
+- `src/controls/rest.ts`: the time after opening or closing in which no press counts, but for what has `data-always`: every Stop button needs it
+- `src/controls/back.ts`: the browser's back button, for what's open over the page
 - `src/controls/swipe.ts`: the row of options that scrolls sideways
 - `src/controls/slider.ts`: the slider behind every control, with the rules for touch
 - `src/controls/settle.ts`: what was asked for, until Home Assistant catches up
