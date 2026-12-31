@@ -20,11 +20,26 @@ export interface HomeAssistant {
     target?: HassServiceTarget
   ): Promise<object>;
   formatEntityState(stateObj: HassEntity, state?: string): string;
+  callWS?(message: {
+    type: "history/history_during_period";
+    start_time: string;
+    entity_ids: string[];
+    minimal_response: boolean;
+    no_attributes: boolean;
+  }): Promise<HistoryStates>;
   localize?(key: string): string;
+  locale?: { language: string };
+  user?: { id: string };
   themes?: { darkMode?: boolean };
   entities?: Record<string, RegistryEntry | undefined>;
   devices?: Record<string, { area_id?: string | null } | undefined>;
 }
+
+/** By entity: a state, and when it was updated and changed, in seconds. */
+export type HistoryStates = Record<
+  string,
+  { s: string; lu: number; lc?: number }[] | undefined
+>;
 
 interface RegistryEntry {
   area_id?: string | null;
