@@ -26,6 +26,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { settingPicture } from "../drawing/picture";
 import {
   around,
+  doesSomething,
   inPreview,
   runAction,
   type ActionConfig,
@@ -45,6 +46,8 @@ import {
   type Past,
   type Sort,
 } from "./order";
+import { Press, type PressKind } from "./press";
+import { asksFirst, questionText, type Confirmation } from "./question";
 import { restPresses } from "./rest";
 import { PendingPick } from "./settle";
 import { fadeRow, showInRow, Swipe } from "./swipe";
@@ -60,6 +63,8 @@ export interface OptionConfig {
   hidden?: boolean;
   /** Only shows while these hold. */
   visibility?: Condition | Condition[];
+  /** Default: the select's. */
+  confirmation?: Confirmation;
 }
 
 export type SelectLayout = "grid" | "row" | "list" | "chips";
@@ -86,7 +91,14 @@ export interface SelectConfig {
   picture_size?: PictureSize;
   /** Of the picked option. An option's own color wins. */
   color?: string;
+  /** Pictures keep their color when they're not picked. */
+  color_unselected?: boolean;
   selected_tap_action?: ActionConfig;
+  /** Neither of these ever picks. */
+  option_hold_action?: ActionConfig;
+  option_double_tap_action?: ActionConfig;
+  /** Asks before a pick is sent. */
+  confirmation?: Confirmation;
   /** Closes to the picked option. */
   expandable?: boolean;
   expand_mode?: ExpandMode;
@@ -307,7 +319,7 @@ export class VisualCardsOptions extends LitElement {
 
   @queryAll(".sideways") private _rows!: NodeListOf<HTMLElement>;
 
-  @query("dialog") private _dialog!: HTMLDialogElement | null;
+  @query("dialog.opened") private _dialog!: HTMLDialogElement | null;
 
   /** Where the arrow keys are: focused, not picked. */
   @state() private _focused?: string;
@@ -319,6 +331,12 @@ export class VisualCardsOptions extends LitElement {
    * it's one line in a tile, and opens over the page.
    */
   @state() private _tooLowAt?: string;
+
+  /** The option that waits for a yes. Until then it isn't picked. */
+  @state() private _asking?: string;
+
+  /** What's open over the page has its entry in the browser's history. */
+  private _entered = false;
 
   /** Opened by a person, not by the config. */
   private _byPerson = false;
@@ -364,6 +382,16 @@ export class VisualCardsOptions extends LitElement {
 
   private _swipe = new Swipe();
 
+  private _press = new Press(
+    () => ({
+      hold: !this._previewing && doesSomething(this.config.option_hold_action),
+      doubleTap:
+        !this._previewing &&
+        doesSomething(this.config.option_double_tap_action),
+    }),
+    (kind, target, ev) => this._pressed(kind, target, ev)
+  );
+
   private _resized = new ResizeObserver(() => {
     this._rows.forEach((row) => this._placeRow(row));
     this._fit();
@@ -388,6 +416,9 @@ export class VisualCardsOptions extends LitElement {
     super.disconnectedCallback();
     this._focused = undefined;
     this._pending.clear();
+    this._press.clear();
+    this._asking = undefined;
+    this._entered = false;
     this._resized.disconnect();
     this._placed = new WeakSet();
     this._open = false;
@@ -434,6 +465,19 @@ export class VisualCardsOptions extends LitElement {
       // Back again, it would open by itself
       this._open = false;
     }
+
+    if (
+      this._asking !== undefined &&
+      (this._asking === this._picked || !this._canPick(this._asking))
+    ) {
+      this._stopAsking();
+    }
+  }
+
+  /** The options below the question come under the finger again. */
+  private _stopAsking() {
+    this._asking = undefined;
+    this._appeared = true;
   }
 
   private _configChanged(old?: SelectConfig) {
@@ -441,6 +485,11 @@ export class VisualCardsOptions extends LitElement {
     this._tooLowAt = undefined;
     this._shown = undefined;
     this._stopWaiting();
+    this._press.clear();
+
+    if (this._asking !== undefined) {
+      this._stopAsking();
+    }
 
     if (old?.entity !== this.config.entity) {
       this._history = undefined;
@@ -551,6 +600,17 @@ export class VisualCardsOptions extends LitElement {
     return isAvailable(stateObj)
       ? (this._pending.option ?? stateObj.state)
       : undefined;
+  }
+
+  /** Not while the entity is unavailable, and not once the option is gone. */
+  private _canPick(option: string) {
+    return isAvailable(this._stateObj) && !this._isGone(option);
+  }
+
+  private _isGone(option: string) {
+    const available = this._available;
+
+    return available.length > 0 && !available.includes(option);
   }
 
   /** The entity's options. An unavailable one can be without them. */
@@ -737,9 +797,14 @@ export class VisualCardsOptions extends LitElement {
 
     if (this._dialog && !this._dialog.open) {
       this._dialog.showModal();
-      openEntry(this._back);
-    } else if (!this._dialog) {
+    }
+
+    if (!this._dialog && this._asking === undefined) {
+      this._entered = false;
       void closeEntry(this._back);
+    } else if (!this._entered) {
+      this._entered = true;
+      openEntry(this._back);
     }
 
     if (this._turned) {
@@ -905,14 +970,15 @@ export class VisualCardsOptions extends LitElement {
 
     const picked = this._picked;
     const look = lookOf(this.config, this.tile);
+    const question = this._renderQuestion();
 
     if (!canOpen(this.config, options.length)) {
       const always = this._renderGroup(options, this._fitted(look), picked);
 
       return this.titled
         ? html`<div class="head">${title}</div>
-            ${always}`
-        : always;
+            ${always}${question}`
+        : html`${always}${question}`;
     }
 
     const inPlace = this._open && !this._over;
@@ -932,7 +998,34 @@ export class VisualCardsOptions extends LitElement {
           </div>`
         : this._renderClosed(options, this._fitted(look), picked)
     }
-    ${this._open && this._over ? this._renderDialog(options, look, picked) : nothing}`;
+    ${this._open && this._over ? this._renderDialog(options, look, picked) : nothing}
+    ${question}`;
+  }
+
+  private _renderQuestion() {
+    if (this._asking === undefined) {
+      return nothing;
+    }
+
+    const { name, confirmation } = this._askedBefore(this._asking);
+
+    return html`<visual-cards-question
+      .question=${`Change ${this.label} to ${name}?`}
+      .text=${questionText(confirmation)}
+      .yes=${this.hass.localize?.("ui.common.ok") || "OK"}
+      .no=${this.hass.localize?.("ui.common.cancel") || "Cancel"}
+      @answered=${this._answered}
+    ></visual-cards-question>`;
+  }
+
+  /** An option's own wins, also one that says not to ask. */
+  private _askedBefore(option: string) {
+    const config = this.config.options?.find((one) => one.option === option);
+
+    return {
+      name: this._name(config ?? { option }),
+      confirmation: config?.confirmation ?? this.config.confirmation,
+    };
   }
 
   /** In a tile, what doesn't fit in its height becomes one line. */
@@ -1090,13 +1183,9 @@ export class VisualCardsOptions extends LitElement {
     opener?: TemplateResult
   ) {
     const disabled = !isAvailable(this._stateObj);
-    const available = this._available;
 
-    // It keeps its place, but can't be picked any more
-    const isGone = (option: string) =>
-      available.length > 0 && !available.includes(option);
-
-    const there = options.filter(({ option }) => !isGone(option));
+    // One that's gone keeps its place, but can't be picked any more
+    const there = options.filter(({ option }) => !this._isGone(option));
 
     const reachable =
       [this._focused, picked].find((name) =>
@@ -1109,7 +1198,7 @@ export class VisualCardsOptions extends LitElement {
         look,
         option.option === picked,
         option.option === reachable,
-        disabled || isGone(option.option)
+        !this._canPick(option.option)
       )
     );
 
@@ -1131,7 +1220,7 @@ export class VisualCardsOptions extends LitElement {
         )}
       </style>
       <div
-        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this._waiting === undefined ? "" : "waiting"} ${this.config.expandable || tile || row || look.layout === "chips" ? "steady" : ""}`}
+        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this._waiting === undefined ? "" : "waiting"} ${this.config.color_unselected === true ? "colored" : ""} ${this.config.expandable || tile || row || look.layout === "chips" ? "steady" : ""}`}
         style=${this._groupStyle}
         ?inert=${this._waiting !== undefined}
         tabindex=${row ? -1 : nothing}
@@ -1186,18 +1275,26 @@ export class VisualCardsOptions extends LitElement {
     const label = this._name(config);
     const pictured = look.pictures && hasPicture(config);
     const labelled = look.labels || !pictured;
+    const holds = doesSomething(this.config.option_hold_action);
 
     return html`<button
       type="button"
       role="radio"
-      class=${classMap({ option: true, picked })}
+      class=${classMap({ option: true, picked, holds })}
       style=${config.color ? styleMap({ "--option-color": themeColor(config.color) }) : nothing}
       aria-label=${labelled ? nothing : label}
       aria-checked=${picked}
       tabindex=${reachable ? 0 : -1}
       ?disabled=${disabled}
       data-option=${config.option}
-      @click=${this._click}
+      @click=${this._press.click}
+      @pointerdown=${this._press.down}
+      @pointermove=${this._press.move}
+      @pointerup=${this._press.up}
+      @pointerleave=${this._press.leave}
+      @pointercancel=${this._press.leave}
+      @touchend=${holds ? this._press.touchEnd : nothing}
+      @contextmenu=${holds ? this._press.menu : nothing}
     >
       ${pictured ? this._renderPicture(config) : nothing}
       ${labelled ? html`<span class="label" data-text=${label}>${label}</span>` : nothing}
@@ -1231,7 +1328,16 @@ export class VisualCardsOptions extends LitElement {
   private _close = (ev: Event) => this._turn(false, ev);
 
   /** The browser's back button. */
-  private _back = () => this._turn(false);
+  private _back = () => {
+    this._entered = false;
+
+    if (this._asking === undefined) {
+      this._turn(false);
+    } else {
+      // The options stay open below it, and get an entry again
+      this._stopAsking();
+    }
+  };
 
   /** Held down, Enter clicks again and again. */
   private _once = (ev: KeyboardEvent) => {
@@ -1251,26 +1357,88 @@ export class VisualCardsOptions extends LitElement {
     }
   };
 
-  private _click = (ev: Event & { currentTarget: HTMLElement }) => {
-    const { option } = ev.currentTarget.dataset;
+  private _pressed(kind: PressKind, target: HTMLElement, ev: Event) {
+    const { option } = target.dataset;
 
     if (
-      option !== undefined &&
-      !this.preview &&
-      !this._pending.isRepeat(option)
+      option === undefined ||
+      this._previewing ||
+      this._asking !== undefined
     ) {
-      if (option !== (this._pending.option ?? this._stateObj?.state)) {
-        this._send(option);
-      } else if (this.config.selected_tap_action) {
-        this._pending.pressed(option);
-        this._runSelected(this.config.selected_tap_action);
+      return;
+    }
+
+    if (kind === "tap") {
+      this._tap(option, ev);
+    } else {
+      this._runExtra(
+        kind === "hold"
+          ? this.config.option_hold_action
+          : this.config.option_double_tap_action,
+        ev
+      );
+    }
+  }
+
+  private _tap(option: string, ev: Event) {
+    if (this._pending.isRepeat(option)) {
+      return;
+    }
+
+    if (option !== (this._pending.option ?? this._stateObj?.state)) {
+      if (asksFirst(this._askedBefore(option).confirmation)) {
+        this._asking = option;
+
+        return;
       }
 
-      if (this.config.close_on_select !== false) {
-        this._close(ev);
-      }
+      this._send(option);
+    } else if (this.config.selected_tap_action) {
+      this._pending.pressed(option);
+      this._runSelected(this.config.selected_tap_action);
+    }
+
+    if (this.config.close_on_select !== false) {
+      this._close(ev);
+    }
+  }
+
+  private _answered = (ev: CustomEvent<{ yes: boolean }>) => {
+    const option = this._asking;
+    this._stopAsking();
+
+    // It can have been picked or gone since it asked
+    if (
+      !ev.detail.yes ||
+      option === undefined ||
+      option === this._picked ||
+      !this._canPick(option)
+    ) {
+      return;
+    }
+
+    this._send(option);
+
+    if (this.config.close_on_select !== false) {
+      this._turn(false);
     }
   };
+
+  /** What it opens would be below the options that are open over the page. */
+  private _runExtra(action: ActionConfig | undefined, ev: Event) {
+    if (!action || !doesSomething(action)) {
+      return;
+    }
+
+    const run = () => runAction(this, this.config.entity, action);
+
+    if (this._dialog) {
+      this._close(ev);
+      void closeEntry(this._back).then(run);
+    } else {
+      run();
+    }
+  }
 
   private _runSelected(action: ActionConfig) {
     const run = () => runAction(this, this.config.entity, action);
@@ -1431,6 +1599,23 @@ export class VisualCardsOptions extends LitElement {
     .picked ha-icon {
       fill: var(--color);
       color: var(--color);
+    }
+    /* In its color too. The border and the tint still say which is picked */
+    .colored .option:not(.picked) .picture,
+    .colored .option:not(.picked) ha-icon {
+      fill: var(--color);
+      color: var(--color);
+    }
+    .colored .option:not(.picked) .arrow {
+      stroke: var(--color);
+    }
+    .holds {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .option[data-held]:not(:disabled) {
+      background: color-mix(in srgb, var(--color) 28%, transparent);
     }
     .arrow {
       fill: none;
