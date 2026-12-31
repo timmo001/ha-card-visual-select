@@ -7,6 +7,7 @@
 import "./cards/blinds-card";
 import "./cards/visual-select-card";
 import { isSupported } from "./features/visual-select-feature";
+import { watchBack } from "./controls/back";
 
 window.customCards ??= [];
 
@@ -35,3 +36,5 @@ window.customCardFeatures.push({
 });
 
 console.info(`VISUAL-CARDS ${__VERSION__}`);
+
+watchBack();

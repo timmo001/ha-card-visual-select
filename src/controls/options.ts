@@ -31,6 +31,7 @@ import {
   type HomeAssistant,
 } from "../ha/types";
 import { isAvailable, type PartConfig, type Slats } from "../parts";
+import { closeEntry, openEntry } from "./back";
 import { restPresses } from "./rest";
 import { PendingPick } from "./settle";
 import { fadeRow, showInRow, Swipe } from "./swipe";
@@ -327,6 +328,7 @@ export class VisualCardsOptions extends LitElement {
     this._open = false;
     this._turned = undefined;
     this._tooLowAt = undefined;
+    void closeEntry(this._back);
   }
 
   private get _stateObj() {
@@ -412,6 +414,9 @@ export class VisualCardsOptions extends LitElement {
 
     if (this._dialog && !this._dialog.open) {
       this._dialog.showModal();
+      openEntry(this._back);
+    } else if (!this._dialog) {
+      void closeEntry(this._back);
     }
 
     if (this._turned) {
@@ -483,7 +488,9 @@ export class VisualCardsOptions extends LitElement {
           ? "pointer"
           : "keyboard"
         : // The keys that open and close click a button, but for this one
-          "escape";
+          ev
+          ? "escape"
+          : "keyboard";
   }
 
   /** To the picked option, or back to what opened it. */
@@ -879,6 +886,9 @@ export class VisualCardsOptions extends LitElement {
 
   private _close = (ev: Event) => this._turn(false, ev);
 
+  /** The browser's back button. */
+  private _back = () => this._turn(false);
+
   /** Held down, Enter clicks again and again. */
   private _once = (ev: KeyboardEvent) => {
     if (ev.key === "Enter" && ev.repeat) {
@@ -909,7 +919,7 @@ export class VisualCardsOptions extends LitElement {
         this._send(option);
       } else if (this.config.selected_tap_action) {
         this._pending.pressed(option);
-        runAction(this, this.config.entity, this.config.selected_tap_action);
+        this._runSelected(this.config.selected_tap_action);
       }
 
       if (this.config.close_on_select !== false) {
@@ -917,6 +927,17 @@ export class VisualCardsOptions extends LitElement {
       }
     }
   };
+
+  private _runSelected(action: ActionConfig) {
+    const run = () => runAction(this, this.config.entity, action);
+
+    // It can open a dialog or another view, which come next in the history
+    if (this._dialog && this.config.close_on_select !== false) {
+      void closeEntry(this._back).then(run);
+    } else {
+      run();
+    }
+  }
 
   private _focusIn = (ev: Event & { target: HTMLElement }) => {
     this._focused = ev.target.dataset.option;
