@@ -162,3 +162,106 @@ describe("a double tap", () => {
     expect(actions).toBe(1);
   });
 });
+
+describe("every way to show", () => {
+  it.each(["grid", "row", "list", "chips"] as const)(
+    "%s is one group that picks once",
+    async (layout) => {
+      options.config = { entity: ENTITY, layout };
+      await options.updateComplete;
+
+      const all = [...options.renderRoot.querySelectorAll("[role=radio]")];
+
+      expect(
+        options.renderRoot.querySelectorAll("[role=radiogroup]")
+      ).toHaveLength(1);
+      expect(all.map((option) => option.getAttribute("aria-checked"))).toEqual([
+        "true",
+        "false",
+        "false",
+      ]);
+
+      button("One").focus();
+      press("ArrowDown");
+      expect(options.shadowRoot?.activeElement).toBe(button("Two"));
+      expect(callService).not.toHaveBeenCalled();
+
+      button("Two").click();
+      expect(callService).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("always shows a name or a picture, and says the name", async () => {
+    options.config = {
+      entity: ENTITY,
+      show_label: false,
+      options: [{ option: "One", icon: "mdi:sofa" }],
+    };
+    await options.updateComplete;
+
+    expect(button("One").textContent.trim()).toBe("");
+    expect(button("One").getAttribute("aria-label")).toBe("One");
+    expect(button("Two").textContent.trim()).toBe("Two");
+
+    options.config = { ...options.config, show_picture: false };
+    await options.updateComplete;
+
+    expect(button("One").textContent.trim()).toBe("One");
+    expect(button("One").querySelector("ha-icon")).toBeNull();
+  });
+});
+
+describe("a row dragged by the mouse", () => {
+  const pointer = (type: string, clientX: number) =>
+    button("Two").dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerType: "mouse",
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX,
+      })
+    );
+
+  const click = (detail: number) =>
+    button("Two").dispatchEvent(
+      new MouseEvent("click", { bubbles: true, detail })
+    );
+
+  const drag = (by: number) => {
+    pointer("pointerdown", 100);
+    pointer("pointermove", 100 + by);
+    pointer("pointerup", 100 + by);
+  };
+
+  beforeEach(async () => {
+    options.config = { entity: ENTITY, layout: "row" };
+    await options.updateComplete;
+
+    const row = options.renderRoot.querySelector(".row");
+
+    if (row) {
+      row.setPointerCapture = () => undefined;
+    }
+  });
+
+  it("picks nothing", () => {
+    drag(-40);
+    click(1);
+
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("still picks with a click that wobbles", () => {
+    drag(3);
+    click(1);
+
+    expect(callService).toHaveBeenCalledTimes(1);
+  });
+
+  it("still picks with the keyboard after a drag", () => {
+    drag(-40);
+    click(0);
+
+    expect(callService).toHaveBeenCalledTimes(1);
+  });
+});

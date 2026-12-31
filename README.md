@@ -72,9 +72,16 @@ options:
 | `entity`              | A `select` or `input_select`                                                                                                                                                       |
 | `name`                | Shown above the options. Default: the entity's name                                                                                                                                |
 | `options`             | The order to show them in. Each has an `option`, and optionally a `label`, `icon`, `image`, `dark_mode_image`, `color`, `picture` and `hidden`. Options it doesn't name come after |
-| `columns`             | How many beside each other. Default: as many as fit, in even rows                                                                                                                  |
+| `layout`              | `grid` (default), `row` for one line that scrolls sideways, `list` with each picture beside its name, or `chips`                                                                   |
+| `columns`             | How many beside each other, in a `grid` or a `list`. Default: as many as fit, in even rows. A `list` shows fewer where the names need the width                                    |
+| `show_label`          | `false` shows only the pictures. An option without a picture keeps its name                                                                                                        |
+| `show_picture`        | `false` shows only the names                                                                                                                                                       |
+| `picture_size`        | `small`, `medium` (default) or `large`. Chips are always small                                                                                                                     |
+| `color`               | The color of the picked option: a Home Assistant color name or any CSS color. An option's own `color` comes first                                                                  |
 | `selected_tap_action` | A dashboard action for a tap on the option that's already picked. Default: nothing                                                                                                 |
 | `slats`, `parts`      | Only for `picture`, as in the blinds card. Without `parts`, every cover in a picture turns slats                                                                                   |
+
+A `row` starts at the picked option. Swipe it, drag it with the mouse or use the arrow keys: only a tap, a click, Enter or Space picks.
 
 An option's `picture` lists where each cover goes, and the card draws the blind like that:
 
