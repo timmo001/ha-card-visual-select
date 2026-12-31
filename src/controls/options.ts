@@ -1155,7 +1155,8 @@ export class VisualCardsOptions extends LitElement {
       justify-content: flex-start;
       gap: 12px;
       min-height: 52px;
-      padding: 6px 12px 6px 8px;
+      padding-block: 6px;
+      padding-inline: 8px 12px;
     }
     .list .label {
       min-width: 0;
@@ -1204,7 +1205,8 @@ export class VisualCardsOptions extends LitElement {
       min-width: 44px;
       max-width: 100%;
       min-height: 36px;
-      padding: 4px 12px 4px 8px;
+      padding-block: 4px;
+      padding-inline: 8px 12px;
       border-radius: 18px;
     }
     .chips .label {
@@ -1310,7 +1312,8 @@ export class VisualCardsOptions extends LitElement {
     .more ha-icon + .sign,
     .more img + .sign {
       position: absolute;
-      inset: 4px 4px auto auto;
+      inset-block: 4px auto;
+      inset-inline: auto 4px;
       width: 16px;
       height: 16px;
     }
@@ -1353,7 +1356,8 @@ export class VisualCardsOptions extends LitElement {
     .bar {
       flex: none;
       gap: 12px;
-      padding: 12px 16px 4px 8px;
+      padding-block: 12px 4px;
+      padding-inline: 8px 16px;
     }
     .bar .arrow-button {
       width: 40px;
@@ -1391,7 +1395,8 @@ export class VisualCardsOptions extends LitElement {
         z-index: 1;
         width: 44px;
         height: 44px;
-        margin: -10px -10px -8px 0;
+        margin-block: -10px -8px;
+        margin-inline: 0 -10px;
       }
       .bar .arrow-button {
         width: 44px;
@@ -1461,7 +1466,8 @@ export class VisualCardsOptions extends LitElement {
       gap: 6px;
       width: max-content;
       max-width: min(200px, 100%);
-      padding: 0 12px 0 8px;
+      padding-block: 0;
+      padding-inline: 8px 12px;
       border-radius: calc(var(--row) / 2);
     }
     .tile.chips .option::before {
