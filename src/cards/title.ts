@@ -185,7 +185,7 @@ export class VisualCardsTitle extends LitElement {
         z-index: 1;
         margin-block: var(--title-margin, -10px -8px);
       }
-      button {
+      button.name {
         min-width: 44px;
         min-height: 44px;
         padding-block: 12px;
@@ -193,7 +193,7 @@ export class VisualCardsTitle extends LitElement {
         -webkit-user-select: none;
         -webkit-touch-callout: none;
       }
-      div {
+      div.name {
         padding-block: 12px;
       }
     }
