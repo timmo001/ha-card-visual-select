@@ -5,7 +5,7 @@ import "./blinds-card";
 import type { BlindsCard } from "./blinds-card";
 import "./visual-select-card";
 import type { VisualSelectCard } from "./visual-select-card";
-import { REST } from "../controls/rest";
+import { OPTIONS_REST } from "../controls/rest";
 
 const COVER = "cover.left";
 const SELECT = "input_select.blinds";
@@ -77,7 +77,7 @@ beforeEach(() => {
 
 afterEach(() => {
   // The first press after the time in which none counts ends the watch
-  vi.advanceTimersByTime(40 + REST);
+  vi.advanceTimersByTime(40 + OPTIONS_REST);
   window.dispatchEvent(new PointerEvent("pointerdown"));
   card?.remove();
   vi.useRealTimers();

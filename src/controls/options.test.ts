@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeAssistant } from "../ha/types";
 import "./options";
 import type { SelectConfig, VisualCardsOptions } from "./options";
-import { REST } from "./rest";
+import { OPTIONS_REST, REST } from "./rest";
 
 const ENTITY = "input_select.blinds";
 
@@ -69,7 +69,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   // The first press after the time in which none counts ends the watch
-  vi.advanceTimersByTime(40 + REST);
+  vi.advanceTimersByTime(40 + OPTIONS_REST);
   window.dispatchEvent(new PointerEvent("pointerdown"));
   options.remove();
   vi.useRealTimers();
@@ -293,7 +293,7 @@ describe("one that can be closed", () => {
   };
 
   /** Two frames, until the options are painted, and the time after that. */
-  const rest = () => vi.advanceTimersByTimeAsync(40 + REST);
+  const rest = () => vi.advanceTimersByTimeAsync(40 + OPTIONS_REST);
 
   describe.each(["inline", "dialog"] as const)("%s", (expand_mode) => {
     beforeEach(() => show({ expand_mode }));
@@ -318,7 +318,16 @@ describe("one that can be closed", () => {
       document.body.addEventListener("click", elsewhere);
 
       await tap(find(".opener"));
+      elsewhere.mockClear();
       await vi.advanceTimersByTimeAsync(REST - 10);
+      document.body.click();
+      expect(elsewhere).not.toHaveBeenCalled();
+
+      // The options themselves wait longer
+      await vi.advanceTimersByTimeAsync(50);
+      document.body.click();
+      expect(elsewhere).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(OPTIONS_REST - REST - 50);
       await tap(button("Two"));
       expect(callService).not.toHaveBeenCalled();
       expect(shown()).toHaveLength(3);
@@ -336,7 +345,7 @@ describe("one that can be closed", () => {
       expect(shown()).toEqual([]);
       expect(elsewhere).toHaveBeenCalledTimes(1);
 
-      await rest();
+      await vi.advanceTimersByTimeAsync(40 + REST);
       await tap(find(".opener"));
       expect(shown()).toHaveLength(3);
       document.body.removeEventListener("click", elsewhere);

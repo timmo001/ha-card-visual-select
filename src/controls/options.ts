@@ -281,7 +281,7 @@ export class VisualCardsOptions extends LitElement {
   private _byPerson = false;
 
   /** Just opened or closed, by a pointer or by the keyboard. */
-  private _turned?: "pointer" | "keyboard";
+  private _turned?: "pointer" | "keyboard" | "escape";
 
   private _pressedOutside = false;
 
@@ -405,7 +405,11 @@ export class VisualCardsOptions extends LitElement {
     }
 
     if (this._turned) {
-      restPresses();
+      // No finger is on what Escape uncovers
+      if (this._turned !== "escape") {
+        restPresses(inside(this.renderRoot, ".opened .group")[0]);
+      }
+
       this._moveFocus(this._turned === "pointer");
       this._turned = undefined;
     }
@@ -464,7 +468,12 @@ export class VisualCardsOptions extends LitElement {
     this._open = open;
     this._byPerson = open;
     this._turned =
-      ev instanceof MouseEvent && ev.detail ? "pointer" : "keyboard";
+      ev instanceof MouseEvent
+        ? ev.detail
+          ? "pointer"
+          : "keyboard"
+        : // The keys that open and close click a button, but for this one
+          "escape";
   }
 
   /** To the picked option, or back to what opened it. */

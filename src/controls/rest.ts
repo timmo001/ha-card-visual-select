@@ -10,6 +10,9 @@
 /** How long, in milliseconds. */
 export const REST = 400;
 
+/** For options that just appeared, longer than a slow double press takes. */
+export const OPTIONS_REST = 600;
+
 const PRESSES = [
   "pointerdown",
   "pointerup",
@@ -21,7 +24,10 @@ const PRESSES = [
   "keydown",
 ] as const;
 
-let since = -REST;
+let since = -OPTIONS_REST;
+
+/** The options that just appeared. */
+let appeared: Element | undefined;
 
 /** The press going on started too early, so all of it is ignored. */
 let ignored = false;
@@ -44,6 +50,9 @@ const stop = (ev: Event) => {
   }
 };
 
+/** When it was pressed: on a slow device it's handled long after. */
+const within = (ev: Event, rest: number) => ev.timeStamp - since < rest;
+
 const watch = (ev: Event) => {
   const path = ev.composedPath();
 
@@ -53,8 +62,10 @@ const watch = (ev: Event) => {
     return;
   }
 
-  // When it was pressed: on a slow device it's handled long after
-  const early = ev.timeStamp - since < REST;
+  const early = within(
+    ev,
+    appeared && path.includes(appeared) ? OPTIONS_REST : REST
+  );
 
   if (ev instanceof KeyboardEvent) {
     if (early && (ev.key === "Enter" || ev.key === " ")) {
@@ -67,7 +78,9 @@ const watch = (ev: Event) => {
   if (ev.type === "pointerdown") {
     ignored = early;
 
-    if (!early) {
+    if (!within(ev, OPTIONS_REST)) {
+      appeared = undefined;
+
       for (const type of PRESSES) {
         window.removeEventListener(type, watch, true);
       }
@@ -86,10 +99,11 @@ const watch = (ev: Event) => {
   }
 };
 
-/** Starts the time in which no press counts. */
-export const restPresses = () => {
+/** Starts the time in which no press counts. `options` take none for longer. */
+export const restPresses = (options?: Element) => {
   const from = performance.now();
   since = from;
+  appeared = options;
 
   // Nobody has seen anything until it's painted, which can take a while
   requestAnimationFrame(() =>
