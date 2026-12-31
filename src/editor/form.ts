@@ -18,14 +18,7 @@ type Selector =
     }
   | {
       select: {
-        mode: "list" | "box";
-        box_max_columns?: number;
-        options: { value: string; label: string; image?: string }[];
-      };
-    }
-  | {
-      select: {
-        mode: "dropdown";
+        mode: "list" | "dropdown";
         options: { value: string; label: string }[];
       };
     }

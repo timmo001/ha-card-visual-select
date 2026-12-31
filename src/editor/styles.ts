@@ -67,6 +67,21 @@ export const editorStyles = css`
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
   }
+  .choice {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pictured span {
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 4px 8px;
+  }
+  .pictured img {
+    width: 64px;
+    max-width: 100%;
+    height: 40px;
+  }
   @media (any-pointer: coarse) {
     .words span {
       min-height: 44px;

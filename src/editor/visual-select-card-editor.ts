@@ -12,7 +12,7 @@ import type { PartConfig } from "../parts";
 import { withFirstSlide, withValue } from "./config";
 import type { Field } from "./form";
 import "./parts-editor";
-import { choice, slatsField } from "./choices";
+import { slatsChoice } from "./choices";
 import { listField, selectFields, selectOptions } from "./select-editor";
 import { editorStyles } from "./styles";
 import { words } from "./words";
@@ -84,12 +84,8 @@ export class VisualSelectCardEditor extends LitElement {
         ></visual-cards-parts-editor>
         ${
           parts.length
-            ? choice<VisualSelectCardConfig>(
-                hass,
-                config,
-                slatsField,
-                this._change,
-                { slats: "horizontal" }
+            ? slatsChoice(config.slats, (slats) =>
+                this._change(withValue(config, "slats", slats))
               )
             : nothing
         }

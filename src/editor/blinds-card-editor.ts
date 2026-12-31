@@ -11,7 +11,7 @@ import { configChanged, type HomeAssistant } from "../ha/types";
 import type { PartConfig } from "../parts";
 import { withFirstSlide, withValue } from "./config";
 import "./parts-editor";
-import { choice, layoutField, slatsField } from "./choices";
+import { layoutChoice, slatsChoice } from "./choices";
 import { listField, selectFields, selectOptions } from "./select-editor";
 import { editorStyles } from "./styles";
 import { words } from "./words";
@@ -54,12 +54,12 @@ export class BlindsCardEditor extends LitElement {
       this._change(withValue(config, "setting", changed));
 
     return html`
-      ${choice<Config>(hass, config, layoutField, this._change, {
-        layout: "drawing",
-      })}
-      ${choice<Config>(hass, config, slatsField, this._change, {
-        slats: "horizontal",
-      })}
+      ${layoutChoice(config.layout, (layout) =>
+        this._change(withValue(config, "layout", layout))
+      )}
+      ${slatsChoice(config.slats, (value) =>
+        this._change(withValue(config, "slats", value))
+      )}
       <section>
         <h3>${words.covers}</h3>
         <p>${parts.length ? words.coversHint : words.noCovers}</p>
