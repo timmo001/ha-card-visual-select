@@ -1250,7 +1250,10 @@ export class VisualCardsOptions extends LitElement {
       }
     }
 
-    /* A bold name is as wide as before it was picked: nothing beside it moves */
+    /*
+     * A name keeps the room for both its weights, whichever is wider: nothing
+     * beside it moves when it's picked
+     */
     .steady .label::after {
       content: attr(data-text);
       display: block;
@@ -1258,6 +1261,9 @@ export class VisualCardsOptions extends LitElement {
       overflow: hidden;
       visibility: hidden;
       font-weight: var(--ha-font-weight-medium, 500);
+    }
+    .steady .picked .label::after {
+      font-weight: var(--ha-font-weight-normal, 400);
     }
 
     /* The title or the name, with the arrow at its end */
