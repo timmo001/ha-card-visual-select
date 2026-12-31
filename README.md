@@ -1,10 +1,56 @@
 # Visual cards
 
-Two Home Assistant dashboard cards that share their code: one shows the options of a select as pictures, the other is one card for a whole blind system. Both can be set up in the dashboard's card editor, or in YAML.
+Two Home Assistant dashboard cards in one install, both with a visual editor.
 
-## Install
+**Visual select** is for a select whose options are easier to tell apart by sight than by name, such as scenes or the settings of a blind. An option can have an icon, your own image or a drawing of a blind.
 
-Build with `mise run build`, copy `dist/visual-cards.js` to Home Assistant's `www` folder, and add `/local/visual-cards.js` as a JavaScript module under the dashboard resources.
+| Light                                                                                                                                                                                                                                      | Dark                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| ![The visual select card with four options, Open, Shade, Privacy and Closed, each with a small drawing of its slats, and Shade picked](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/visual-select-light.png) | ![The same card in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/visual-select-dark.png) |
+
+**Blinds** is for a blind with more than one motor, such as two halves that turn on their own. The drawing follows the real blind, and there are two looks without it.
+
+| Light                                                                                                                                                                                                                                                                               | Dark                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| ![The blinds card with the same four options at the top, and below them a drawing of the left and right half of a blind, each with a slider and a stop button that shows its position](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/blinds-light.png) | ![The same card in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/blinds-dark.png) |
+
+They need Home Assistant 2025.6.0 or later.
+
+<!-- ha-marketplace:exclude-start -->
+
+## Installation
+
+### Marketplace (Recommended)
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=timmo001&repository=ha-card-visual-select&category=plugin)
+
+1. Open the repository in the Marketplace with the button above, or add `https://github.com/timmo001/ha-card-visual-select` as a custom repository of the type **Dashboard**
+2. Select **Install**
+3. Reload your browser
+
+The Marketplace adds the dashboard resource for you.
+
+### Manual
+
+1. Download `visual-cards.js` from the [latest release](https://github.com/timmo001/ha-card-visual-select/releases/latest)
+2. Put it in the `www` folder of your configuration
+3. Add `/local/visual-cards.js` as a dashboard resource of the type **JavaScript module**
+
+<!-- ha-marketplace:exclude-end -->
+
+## Add a card
+
+Edit a dashboard, select **Add card** and pick **Visual select** or **Blinds** under the community cards.
+
+![The blinds card's editor with the option Shade open: a label, a drawing of its slats, a slider for the left and the right half, and the card beside it](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/editor.png)
+
+- **Both cards:** pick the select, then put its options in order, rename them or hide them. Set how far each cover goes in an option's picture, or take it from where the blinds are now.
+- **Visual select:** give an option an icon, a color or an image, with another image for dark mode, and choose how many options fit in a row.
+- **Blinds:** add the covers, say whether each one turns the slats or moves them to the side, and choose the look and the direction of the slats.
+
+In the blinds card, an option's icon, image and color, and the setting's `columns`, have no field in the editor yet, so set them in YAML.
+
+Changing a picture in the editor never moves a blind.
 
 ## Visual select
 
@@ -74,3 +120,20 @@ setting:
 - Removing a cover in the editor leaves its numbers in the options' pictures. They aren't drawn, and come back if the cover is added again.
 - On a touch screen, sliders and drawings are dragged by their knob. Anywhere else on them scrolls the page.
 - With the keyboard, the arrow keys only change the value a slider shows. Enter, Space or leaving the slider sends it, and Escape cancels.
+
+<!-- ha-marketplace:exclude-start -->
+
+## Development
+
+The tools are pinned in `mise.toml`:
+
+```sh
+mise install
+mise run check
+```
+
+`mise run check` lints, checks formatting, runs the tests and builds `dist/visual-cards.js`. `pnpm start` rebuilds on every change and serves `dist/` on port 4000, and `pnpm publish-to-local` copies a build to a Home Assistant instance over SSH, set in `.env` (see `.env.example`).
+
+To release, bump `version` in `package.json`, then publish a GitHub release with that version as its tag, like `0.1.0`. The Release workflow builds the cards and attaches `visual-cards.js`.
+
+<!-- ha-marketplace:exclude-end -->

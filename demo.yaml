@@ -1,0 +1,79 @@
+---
+# Live demo on https://timmo.dev/demos/ha-card-visual-select, rendered with
+# Home Assistant's embed components against mocked entities. It's read from
+# each release, so it has to match that release's cards.
+entities:
+  - entity_id: input_select.blinds
+    state: Shade
+    attributes:
+      friendly_name: Blinds
+      options:
+        - Open
+        - Shade
+        - Privacy
+        - Closed
+  - entity_id: cover.left
+    state: open
+    attributes:
+      friendly_name: Left
+      device_class: blind
+      current_position: 100
+      current_tilt_position: 40
+      # Open, close and stop, and setting the tilt
+      supported_features: 139
+  - entity_id: cover.right
+    state: open
+    attributes:
+      friendly_name: Right
+      device_class: blind
+      current_position: 100
+      current_tilt_position: 15
+      supported_features: 139
+cards:
+  - type: custom:visual-select-card
+    entity: input_select.blinds
+    name: Blinds
+    options:
+      - option: Open
+        picture:
+          cover.left: 45
+          cover.right: 45
+      - option: Shade
+        picture:
+          cover.left: 40
+          cover.right: 15
+      - option: Privacy
+        picture:
+          cover.left: 20
+          cover.right: 20
+      - option: Closed
+        picture:
+          cover.left: 0
+          cover.right: 0
+  - type: custom:blinds-card
+    parts:
+      - entity: cover.left
+        name: Left
+        kind: tilt
+      - entity: cover.right
+        name: Right
+        kind: tilt
+    setting:
+      entity: input_select.blinds
+      options:
+        - option: Open
+          picture:
+            cover.left: 45
+            cover.right: 45
+        - option: Shade
+          picture:
+            cover.left: 40
+            cover.right: 15
+        - option: Privacy
+          picture:
+            cover.left: 20
+            cover.right: 20
+        - option: Closed
+          picture:
+            cover.left: 0
+            cover.right: 0

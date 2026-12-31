@@ -23,3 +23,12 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 ## Checks
 
 `mise run check` runs lint, the format check, the tests and the build.
+
+`hk.pkl` is the pre-push hook: the shared Markdown, YAML, Actions and shell lints, plus Oxlint. Install it once with `hk install`.
+
+## Rollout
+
+- CI runs Lint, Build, Test and Marketplace Validate from the shared workflows in `timmo001/workflows`, pinned to a tag. Renovate's config is read by Upkeep, which opens and lands dependency updates.
+- A release is a published GitHub release. Bump `version` in `package.json` first. The Release workflow builds `visual-cards.js` and attaches it. That name has to stay the same as `filename` in `hacs.json`. Don't hand-edit `dist/`.
+- `demo.yaml` is a live demo for timmo.dev, read at each release. Its entities are made up, and so are the ones in the pictures in `docs/`: never use a real home's.
+- The README's install steps are what Marketplace users follow, so keep them accurate when install changes.
