@@ -10,6 +10,7 @@ import type { Slats } from "../parts";
 import { railSlats, venetianSlats, type Point } from "./geometry";
 
 const HEADRAIL = 9;
+const LEAST = 2 * HEADRAIL;
 const VENETIAN_PITCH = 13;
 const HANGING_PITCH = 17;
 
@@ -106,6 +107,11 @@ export class VisualCardsWindow extends LitElement {
     }
 
     const { width, height } = this._size;
+
+    // Hidden, it has no size, and in less than this no slat fits
+    if (width < LEAST || height < LEAST) {
+      return html``;
+    }
 
     return html`<svg
       class=${this.dark ? "dark" : ""}
