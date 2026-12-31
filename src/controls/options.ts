@@ -32,7 +32,12 @@ import {
   type ActionConfig,
   type HomeAssistant,
 } from "../ha/types";
-import { isAvailable, type PartConfig, type Slats } from "../parts";
+import {
+  isAvailable,
+  type PartConfig,
+  type Slats,
+  type StackSide,
+} from "../parts";
 import { closeEntry, openEntry } from "./back";
 import { conditionsHold, type Condition } from "./conditions";
 import {
@@ -277,7 +282,7 @@ const columnRules = (
   }).join("\n");
 };
 
-const themeColor = (color: string) =>
+export const themeColor = (color: string) =>
   /^[a-z-]+$/.test(color) ? `var(--${color}-color, ${color})` : color;
 
 /** Home Assistant's own tile is up to 2 px too high for its rows. */
@@ -305,6 +310,8 @@ export class VisualCardsOptions extends LitElement {
   @property({ attribute: false }) public parts: PartConfig[] = [];
 
   @property() public slats: Slats = "horizontal";
+
+  @property({ attribute: false }) public stackSide?: StackSide;
 
   @property() public label = "";
 
@@ -1308,7 +1315,7 @@ export class VisualCardsOptions extends LitElement {
     icon,
   }: OptionConfig) {
     if (picture) {
-      return settingPicture(picture, this.parts, this.slats);
+      return settingPicture(picture, this.parts, this.slats, this.stackSide);
     }
 
     if (image) {

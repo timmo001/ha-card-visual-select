@@ -5,7 +5,7 @@
  * @module
  */
 import { svg, type SVGTemplateResult } from "lit";
-import type { PartConfig, Slats } from "../parts";
+import type { PartConfig, Slats, StackSide } from "../parts";
 import { railSlats, venetianSlats, type Box, type Point } from "./geometry";
 
 const WIDTH = 56;
@@ -69,7 +69,8 @@ const average = (values: number[]) =>
 export const settingPicture = (
   positions: Record<string, number>,
   parts: PartConfig[],
-  slats: Slats
+  slats: Slats,
+  stackSide: StackSide = "left"
 ): SVGTemplateResult => {
   const valuesOf = (kind: PartConfig["kind"]) =>
     parts.flatMap((part) =>
@@ -88,6 +89,10 @@ export const settingPicture = (
       slides.length ? average(slides) : 0,
       tilts.length ? average(tilts) : 50
     );
+
+    if (stackSide === "right") {
+      drawing = svg`<g transform="matrix(-1 0 0 1 ${WIDTH} 0)">${drawing}</g>`;
+    }
   } else if (
     tilts.length < 2 ||
     Math.max(...tilts) - Math.min(...tilts) <= ALIKE

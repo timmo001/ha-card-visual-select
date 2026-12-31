@@ -4,9 +4,9 @@
  *
  * @module
  */
-import { css, html, LitElement, svg, type PropertyValues } from "lit";
+import { css, html, LitElement, nothing, svg, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { Slats } from "../parts";
+import type { Slats, StackSide } from "../parts";
 import { railSlats, venetianSlats, type Point } from "./geometry";
 
 const HEADRAIL = 9;
@@ -25,6 +25,8 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 @customElement("visual-cards-window")
 export class VisualCardsWindow extends LitElement {
   @property() public slats: Slats = "horizontal";
+
+  @property({ attribute: false }) public stackSide: StackSide = "left";
 
   @property({ type: Number }) public tilt = 50;
 
@@ -180,11 +182,15 @@ export class VisualCardsWindow extends LitElement {
       { count: Math.max(8, Math.round(width / HANGING_PITCH)), thin: 2.6 }
     );
 
-    return slats.map(
-      ({ center, width: slat }) => svg`
-        <rect class="slat outlined" x=${center - slat / 2} y=${top} width=${slat} height=${height - top - 4}></rect>
-      `
-    );
+    return svg`<g
+      transform=${this.stackSide === "right" ? `matrix(-1 0 0 1 ${width} 0)` : nothing}
+    >
+      ${slats.map(
+        ({ center, width: slat }) => svg`
+          <rect class="slat outlined" x=${center - slat / 2} y=${top} width=${slat} height=${height - top - 4}></rect>
+        `
+      )}
+    </g>`;
   }
 
   static override styles = css`
