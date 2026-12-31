@@ -16,16 +16,21 @@ import { loadFormParts } from "../editor/load";
 import "../editor/visual-select-card-editor";
 import {
   inCardPicker,
-  openMoreInfo,
   type HomeAssistant,
   type LovelaceCardConfig,
   type LovelaceGridOptions,
 } from "../ha/types";
 import type { PartConfig, Slats } from "../parts";
+import {
+  bareCard,
+  hasTitle,
+  type BackgroundConfig,
+  type TitleConfig,
+} from "./title";
+import "./title";
 
 export interface VisualSelectCardConfig
-  extends LovelaceCardConfig, SelectConfig {
-  name?: string;
+  extends LovelaceCardConfig, SelectConfig, TitleConfig, BackgroundConfig {
   /** What `picture` draws. Every entity in it turns slats unless named here. */
   parts?: PartConfig[];
   slats?: Slats;
@@ -80,93 +85,64 @@ export class VisualSelectCard extends LitElement {
       return nothing;
     }
 
-    const { entity, name } = this._config;
+    const { entity, name, background } = this._config;
 
     if (!entity) {
       return html`<ha-card><p>Pick a list in the editor.</p></ha-card>`;
     }
 
-    const title =
+    const label =
       name ?? this.hass.states[entity]?.attributes.friendly_name ?? entity;
 
+    const titled = hasTitle(this._config);
     const expandable = this._config.expandable === true;
 
-    const button = html`<button
-      type="button"
-      class="name"
-      slot=${expandable ? "title" : nothing}
-      @click=${this._moreInfo}
-    >
-      ${title}
-    </button>`;
+    const title = titled
+      ? html`<visual-cards-title
+          slot=${expandable ? "title" : nothing}
+          .hass=${this.hass}
+          .config=${this._config}
+          .entity=${entity}
+          .preview=${this.preview}
+        ></visual-cards-title>`
+      : nothing;
 
-    return html`<ha-card ?inert=${this.preview}>
-      ${expandable ? nothing : button}
+    return html`<ha-card
+      class=${background === "none" ? "bare" : nothing}
+      ?inert=${this.preview}
+    >
+      ${expandable ? nothing : title}
       <visual-cards-options
         .hass=${this.hass}
         .config=${this._config}
         .parts=${this._parts}
         .slats=${this._config.slats ?? "horizontal"}
-        .label=${title}
+        .label=${label}
         .preview=${this.preview}
-        .titled=${expandable}
-        >${expandable ? button : nothing}</visual-cards-options
+        .titled=${expandable && titled}
+        >${expandable ? title : nothing}</visual-cards-options
       >
     </ha-card>`;
   }
 
-  private _moreInfo = () => {
-    if (this._config) {
-      openMoreInfo(this, this._config.entity);
-    }
-  };
-
-  static override styles = css`
-    ha-card {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      height: 100%;
-      box-sizing: border-box;
-      padding: 10px;
-    }
-    .name {
-      align-self: flex-start;
-      max-width: 100%;
-      margin: 0;
-      padding: 2px;
-      border: none;
-      border-radius: var(--ha-border-radius-sm, 4px);
-      background: none;
-      color: var(--primary-text-color);
-      font: inherit;
-      font-size: var(--ha-font-size-m, 14px);
-      font-weight: var(--ha-font-weight-medium, 500);
-      line-height: 20px;
-      text-align: start;
-      cursor: pointer;
-    }
-    p {
-      margin: 0;
-      padding: 2px;
-      color: var(--secondary-text-color);
-    }
-    .name:focus-visible {
-      outline: 2px solid var(--primary-color);
-    }
-    /* For a finger, 44 px, into the space around it */
-    @media (any-pointer: coarse) {
-      .name {
-        position: relative;
-        z-index: 1;
+  static override styles = [
+    css`
+      ha-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        height: 100%;
         box-sizing: border-box;
-        min-width: 44px;
-        min-height: 44px;
-        margin-block: -10px -8px;
-        padding-block: 12px;
+        padding: 10px;
       }
-    }
-  `;
+      p {
+        margin: 0;
+        padding: 2px;
+        color: var(--secondary-text-color);
+      }
+    `,
+    bareCard,
+  ];
 }
 
 declare global {
