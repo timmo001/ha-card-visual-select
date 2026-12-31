@@ -303,6 +303,28 @@ export class VisualCardsRows extends LitElement {
       outline: 2px solid var(--primary-color);
       outline-offset: 3px;
     }
+    /* Here the browser takes away the backgrounds, which are all there is */
+    @media (forced-colors: active) {
+      input::-webkit-slider-runnable-track {
+        background: CanvasText;
+        forced-color-adjust: none;
+      }
+      input::-moz-range-track {
+        background: CanvasText;
+        forced-color-adjust: none;
+      }
+      input::-webkit-slider-thumb {
+        background: Highlight;
+        forced-color-adjust: none;
+      }
+      input::-moz-range-thumb {
+        box-sizing: border-box;
+        /* Highlight can be see-through in Firefox */
+        border: 2px solid CanvasText;
+        background: Highlight;
+        forced-color-adjust: none;
+      }
+    }
     .picture {
       display: block;
       width: 100%;
