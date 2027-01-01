@@ -88,6 +88,7 @@ export const lookDefaults = (config: SelectConfig, tile = false) =>
     expandable: false,
     expand_mode: tile ? "dialog" : "inline",
     close_on_select: true,
+    lock_scroll: false,
     expanded: false,
     collapsed_count: 0,
     sort: "custom",
@@ -119,6 +120,7 @@ export const withLook = <Config extends SelectConfig>(
     "expandable",
     "expand_mode",
     "close_on_select",
+    "lock_scroll",
     "expanded",
     "collapsed_count",
     "sort",
@@ -138,12 +140,15 @@ export const withLook = <Config extends SelectConfig>(
   };
 
   if (before.expandable && !after.expandable) {
-    drop("expand_mode", "close_on_select", "expanded", "collapsed_count");
-  } else if (
-    after.expand_mode !== before.expand_mode &&
-    expandMode(after, tile) === "dialog"
-  ) {
-    drop("expanded");
+    drop(
+      "expand_mode",
+      "close_on_select",
+      "lock_scroll",
+      "expanded",
+      "collapsed_count"
+    );
+  } else if (after.expand_mode !== before.expand_mode) {
+    drop(expandMode(after, tile) === "dialog" ? "expanded" : "lock_scroll");
   }
 
   if (needsHistory(before) && !needsHistory(after)) {

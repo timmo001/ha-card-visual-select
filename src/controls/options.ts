@@ -109,6 +109,8 @@ export interface SelectConfig {
   expandable?: boolean;
   expand_mode?: ExpandMode;
   close_on_select?: boolean;
+  /** The page doesn't scroll while the popover is open. */
+  lock_scroll?: boolean;
   /** Starts open, in place. */
   expanded?: boolean;
   /** How many of the first options stay when it's closed. */
@@ -1171,6 +1173,7 @@ export class VisualCardsOptions extends LitElement {
         .label=${this.label}
         .closeLabel=${close}
         .place=${this._openerPlace}
+        .lockScroll=${this.config.lock_scroll === true}
         .covered=${this._asking !== undefined}
         @leave=${(ev: CustomEvent<Event | null>) => this._turn(false, ev.detail ?? undefined)}
         @shown=${this._overShown}

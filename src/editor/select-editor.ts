@@ -97,6 +97,13 @@ const CLOSE_ON_SELECT: Field<SelectConfig> = {
   selector: { boolean: {} },
 };
 
+const LOCK_SCROLL: Field<SelectConfig> = {
+  name: "lock_scroll",
+  label: words.lockScroll,
+  helper: words.lockScrollHint,
+  selector: { boolean: {} },
+};
+
 const EXPANDED: Field<SelectConfig> = {
   name: "expanded",
   label: words.expanded,
@@ -260,7 +267,11 @@ const openPanel = <Config extends SelectConfig>(
           ${form<Config>(
             hass,
             config,
-            [CLOSE_ON_SELECT, ...(mode === "inline" ? [EXPANDED] : [])],
+            [
+              CLOSE_ON_SELECT,
+              ...(mode === "inline" ? [EXPANDED] : []),
+              ...(mode === "dialog" || fixed ? [LOCK_SCROLL] : []),
+            ],
             change,
             shown
           )}

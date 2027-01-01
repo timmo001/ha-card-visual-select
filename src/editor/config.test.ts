@@ -197,6 +197,7 @@ it("saves how a select opens, and gives the config back", () => {
     { collapsed_count: 3 },
     { collapsed_count: undefined },
     { close_on_select: true },
+    { lock_scroll: true },
     { expand_mode: "inline" },
     { expandable: false },
   ] as const;

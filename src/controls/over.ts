@@ -37,13 +37,13 @@ export const hasParts = () => {
   );
 };
 
-/** What keeps the page from scrolling, for as long as one is open. */
+/** The open ones that keep the page from scrolling. */
 const locks = new Set<VisualCardsOver>();
 
 let unlock: (() => void) | undefined;
 
 /** The same as Home Assistant's `ScrollLockMixin`. */
-const lockScroll = () => {
+const lockPage = () => {
   const { body, documentElement: root } = document;
   const { overflow } = body.style;
   const gutter = root.style.getPropertyValue("scrollbar-gutter");
@@ -74,6 +74,9 @@ export class VisualCardsOver extends LitElement {
 
   /** Where it goes. Not the element itself: the popover would change its ARIA. */
   @property({ attribute: false }) public place = () => new DOMRect();
+
+  /** Keeps the page still while the popover is open. The sheet always does. */
+  @property({ attribute: false }) public lockScroll = false;
 
   /** Something of the select's own is open on top of it. */
   @property({ type: Boolean }) public covered = false;
@@ -206,8 +209,10 @@ export class VisualCardsOver extends LitElement {
         ?.querySelector("dialog")
         ?.setAttribute("aria-label", this.label);
 
-      locks.add(this);
-      unlock ??= lockScroll();
+      if (this.lockScroll) {
+        locks.add(this);
+        unlock ??= lockPage();
+      }
     }
 
     // The part moves the focus itself in the next frame, so this asks for one

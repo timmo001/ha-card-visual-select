@@ -107,7 +107,20 @@ it("closes at the end of a press outside, not at its start", async () => {
   expect(callService).not.toHaveBeenCalled();
 });
 
-it("lets the page scroll again when the card is moved while it's open", async () => {
+it("lets the page scroll while it's open", async () => {
+  const popover = over()?.renderRoot.querySelector("wa-popover");
+  popover?.dispatchEvent(new Event("wa-show"));
+  expect(popover).toBeInstanceOf(Popover);
+  expect(document.body.style.overflow).toBe("");
+
+  // Left open, its entry in the history would close the one of the next test
+  await click('.opened [data-option="Two"]');
+});
+
+it("ends the lock when the card is moved while it's open", async () => {
+  options.config = { ...options.config, lock_scroll: true };
+  await options.updateComplete;
+
   const popover = over()?.renderRoot.querySelector("wa-popover");
   popover?.dispatchEvent(new Event("wa-show"));
   expect(document.body.style.overflow).toBe("hidden");

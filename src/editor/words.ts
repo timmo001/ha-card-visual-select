@@ -68,6 +68,8 @@ export const words = {
   expandable: "Can be closed",
   expandableHint: "Closed, it shows only the picked option.",
   closeOnSelect: "Close after picking",
+  lockScroll: "Lock the page",
+  lockScrollHint: "The page can't be scrolled while the popover is open.",
   expanded: "Start open",
   collapsedCount: "Also shown when closed",
   collapsedDefault: "Only the picked one",
