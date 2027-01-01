@@ -256,8 +256,15 @@ export class VisualCardsOver extends LitElement {
 
   private _narrowed = () => this._tell("leave");
 
-  /** A popover closes every other one as it opens, also one this is in. */
+  /**
+   * A popover closes every other one as it opens, also one this is in. Once
+   * it's narrow this is never a popover, and one around it closes by itself.
+   */
   private _keepAround = (ev: Event) => {
+    if (this._narrow.matches) {
+      return;
+    }
+
     const [popover] = ev.composedPath();
 
     if (
