@@ -19,7 +19,7 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 - `src/controls/settle.ts`: what was asked for, until Home Assistant catches up
 - `src/drawing/`: `geometry.ts` places the slats, `picture.ts` draws small pictures and `window.ts` the large one
 - `src/editor/`: the editors of the cards and the feature. `select-editor.ts` holds a select's own fields, for every card that shows one, `tap-editor.ts` the panels for the actions and for the card itself, `config.ts` changes a config and `words.ts` holds every word they show
-- `src/parts.ts`: how a cover is read and moved
+- `src/parts.ts`: how a cover is read and moved. Only this file knows of `invert`: everything else, `picture` too, counts in where the blind is
 - `src/ha/types.ts`: the parts of the frontend's `hass` the cards use
 
 ## Rules
