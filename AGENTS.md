@@ -14,6 +14,7 @@ Two Home Assistant dashboard cards, `custom:visual-select-card` and `custom:blin
 - `src/controls/question.ts`: asks before a pick is sent
 - `src/controls/rest.ts`: the time after opening or closing in which no press counts, but for what has `data-always`: every Stop button needs it
 - `src/controls/back.ts`: the browser's back button, for what's open over the page
+- `src/controls/over.ts`: what's open over the page, in Home Assistant's own popover or bottom sheet. An older Home Assistant gets the dialog in `options.ts`. A press outside closes it on the click, never sooner: it would end on the card below
 - `src/controls/swipe.ts`: the row of options that scrolls sideways
 - `src/controls/slider.ts`: the slider behind every control, with the rules for touch
 - `src/controls/settle.ts`: what was asked for, until Home Assistant catches up

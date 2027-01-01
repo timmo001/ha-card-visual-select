@@ -51,6 +51,7 @@ import {
   type Past,
   type Sort,
 } from "./order";
+import { hasParts, VisualCardsOver } from "./over";
 import { Press, type PressKind } from "./press";
 import { asksFirst, questionText, type Confirmation } from "./question";
 import { restPresses } from "./rest";
@@ -326,7 +327,12 @@ export class VisualCardsOptions extends LitElement {
 
   @queryAll(".sideways") private _rows!: NodeListOf<HTMLElement>;
 
-  @query("dialog.opened") private _dialog!: HTMLDialogElement | null;
+  /** What's open over the page. An older Home Assistant gets the dialog. */
+  @query("dialog.opened, visual-cards-over") private _overlay!:
+    HTMLDialogElement | VisualCardsOver | null;
+
+  /** Opens in Home Assistant's own parts. Decided each time it opens. */
+  private _inParts = false;
 
   /** Where the arrow keys are: focused, not picked. */
   @state() private _focused?: string;
@@ -802,11 +808,13 @@ export class VisualCardsOptions extends LitElement {
       }
     }
 
-    if (this._dialog && !this._dialog.open) {
-      this._dialog.showModal();
+    const overlay = this._overlay;
+
+    if (overlay instanceof HTMLDialogElement && !overlay.open) {
+      overlay.showModal();
     }
 
-    if (!this._dialog && this._asking === undefined) {
+    if (!overlay && this._asking === undefined) {
       this._entered = false;
       void closeEntry(this._back);
     } else if (!this._entered) {
@@ -825,7 +833,11 @@ export class VisualCardsOptions extends LitElement {
         );
       }
 
-      this._moveFocus(this._turned === "pointer");
+      // Home Assistant's part says when it's there
+      if (!(overlay instanceof VisualCardsOver)) {
+        this._moveFocus(this._turned === "pointer");
+      }
+
       this._turned = undefined;
     } else if (this._appeared) {
       restPresses(
@@ -891,6 +903,7 @@ export class VisualCardsOptions extends LitElement {
     this._byPerson = open;
 
     if (open) {
+      this._inParts = hasParts();
       this._stopWaiting();
       this._workOut();
       // With nothing more to open, they come in place of what was there
@@ -908,6 +921,11 @@ export class VisualCardsOptions extends LitElement {
           : "keyboard";
   }
 
+  private _overShown = () => {
+    restPresses(inside(this.renderRoot, ".opened .group")[0]);
+    this._moveFocus(false);
+  };
+
   /** To the picked option, or back to what opened it. */
   private _moveFocus(byPointer: boolean) {
     const find = (selector: string) => inside(this.renderRoot, selector)[0];
@@ -924,7 +942,7 @@ export class VisualCardsOptions extends LitElement {
       find(".closer");
 
     // A finger is on the page: only what opens over it may scroll
-    target?.focus({ preventScroll: byPointer && !this._dialog });
+    target?.focus({ preventScroll: byPointer && !this._overlay });
 
     const row = target?.closest(".sideways");
 
@@ -1005,7 +1023,7 @@ export class VisualCardsOptions extends LitElement {
           </div>`
         : this._renderClosed(options, this._fitted(look), picked)
     }
-    ${this._open && this._over ? this._renderDialog(options, look, picked) : nothing}
+    ${this._open && this._over ? this._renderOver(options, look, picked) : nothing}
     ${question}`;
   }
 
@@ -1021,6 +1039,7 @@ export class VisualCardsOptions extends LitElement {
       .text=${questionText(confirmation)}
       .yes=${this.hass.localize?.("ui.common.ok") || "OK"}
       .no=${this.hass.localize?.("ui.common.cancel") || "Cancel"}
+      @click=${this._keepIn}
       @answered=${this._answered}
     ></visual-cards-question>`;
   }
@@ -1139,11 +1158,27 @@ export class VisualCardsOptions extends LitElement {
       : this._renderGroup(first, look, picked, opener);
   }
 
-  private _renderDialog(
+  private _renderOver(
     options: OptionConfig[],
     look: Look,
     picked: string | undefined
   ) {
+    const close = this.hass.localize?.("ui.common.close") || "Close";
+
+    if (this._inParts) {
+      return html`<visual-cards-over
+        class="opened"
+        .label=${this.label}
+        .closeLabel=${close}
+        .place=${this._openerPlace}
+        .covered=${this._asking !== undefined}
+        @leave=${(ev: CustomEvent<Event | null>) => this._turn(false, ev.detail ?? undefined)}
+        @shown=${this._overShown}
+      >
+        <div class="room">${this._renderGroup(options, look, picked)}</div>
+      </visual-cards-over>`;
+    }
+
     return html`<dialog
       class="opened"
       aria-label=${this.label}
@@ -1162,7 +1197,7 @@ export class VisualCardsOptions extends LitElement {
         <button
           type="button"
           class="arrow-button closer"
-          aria-label=${this.hass.localize?.("ui.common.close") || "Close"}
+          aria-label=${close}
           @click=${this._close}
           @keydown=${this._once}
         >
@@ -1334,6 +1369,12 @@ export class VisualCardsOptions extends LitElement {
 
   private _close = (ev: Event) => this._turn(false, ev);
 
+  private _openerPlace = () =>
+    (inside(this.renderRoot, ".opener")[0] ?? this).getBoundingClientRect();
+
+  /** A popover would take a press on the question for one outside it. */
+  private _keepIn = (ev: Event) => ev.stopPropagation();
+
   /** The browser's back button. */
   private _back = () => {
     this._entered = false;
@@ -1439,7 +1480,7 @@ export class VisualCardsOptions extends LitElement {
 
     const run = () => runAction(this, this.config.entity, action);
 
-    if (this._dialog) {
+    if (this._overlay) {
       this._close(ev);
       void closeEntry(this._back).then(run);
     } else {
@@ -1451,7 +1492,7 @@ export class VisualCardsOptions extends LitElement {
     const run = () => runAction(this, this.config.entity, action);
 
     // It can open a dialog or another view, which come next in the history
-    if (this._dialog && this.config.close_on_select !== false) {
+    if (this._overlay && this.config.close_on_select !== false) {
       void closeEntry(this._back).then(run);
     } else {
       run();
