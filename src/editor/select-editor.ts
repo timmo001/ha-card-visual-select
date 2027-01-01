@@ -224,9 +224,11 @@ const openPanel = <Config extends SelectConfig>(
   const note =
     count && !canOpen(config, count)
       ? words.allShown
-      : fixed && mode === "inline"
-        ? words.tooLow
-        : undefined;
+      : mode === "dialog"
+        ? words.overHint
+        : fixed
+          ? words.tooLow
+          : undefined;
 
   return html`<visual-cards-panel
     .header=${words.openClose}

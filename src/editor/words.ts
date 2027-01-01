@@ -63,7 +63,8 @@ export const words = {
 
   openClose: "Open and close",
   alwaysOpen: "Always open",
-  opens: { inline: "Opens in place", dialog: "Opens over the page" },
+  opens: { inline: "Opens in place", dialog: "Opens in a popover" },
+  overHint: "On a small screen it opens as a bottom sheet instead.",
   expandable: "Can be closed",
   expandableHint: "Closed, it shows only the picked option.",
   closeOnSelect: "Close after picking",
@@ -72,11 +73,11 @@ export const words = {
   collapsedDefault: "Only the picked one",
   allShown: "Every option is shown when closed, so there's nothing to open.",
   tooLow:
-    "The card has a fixed height. If there's no room to open in place, it opens over the page.",
+    "The card has a fixed height. If there's no room to open in place, it opens in a popover, or a bottom sheet on a small screen.",
   tileHeight:
     "This needs more than one line: set the tile's height to automatic. With a fixed height, it's shown as one line.",
   tileOpens:
-    "This needs more than one line: set the tile's height to automatic. With a fixed height, it's closed to one line and opens over the page.",
+    "This needs more than one line: set the tile's height to automatic. With a fixed height, it's closed to one line and opens in a popover, or a bottom sheet on a small screen.",
 
   order: "Order",
   sort: "Put in order by",

@@ -90,7 +90,7 @@ options:
 | `option_hold_action`, `option_double_tap_action` | Dashboard actions for an option that's held or double tapped. Default: nothing                                                                                                                                   |
 | `confirmation`                                   | Asks before a pick is sent: `true`, or a text to show with the question. An option's own `confirmation` comes first                                                                                              |
 | `expandable`                                     | `true` closes it to the picked option. A tap opens it, and a pick closes it again                                                                                                                                |
-| `expand_mode`                                    | `inline` (default) opens in place, and the cards below move down. `dialog` opens over the page. In a card too low to open in place, it opens over the page as well                                               |
+| `expand_mode`                                    | `inline` (default) opens in place, and the cards below move down. `dialog` opens in a popover beside it, and in a bottom sheet on a small screen. In a card too low to open in place, it does the same           |
 | `collapsed_count`                                | How many of the first options stay when it's closed, beside a box that opens the rest. Default: 0, only the picked one                                                                                           |
 | `close_on_select`                                | `false` keeps it open after a pick                                                                                                                                                                               |
 | `expanded`                                       | `true` starts open when the page loads, in place only                                                                                                                                                            |
@@ -147,7 +147,7 @@ A `row` starts at the picked option. Swipe it, drag it with the mouse or use the
 
 ### Open and close it
 
-With `expandable: true` the card closes to the picked option. A tap opens it, in place or over the page, and a pick closes it again. Escape closes it too, and so does the browser's back button when it's open over the page.
+With `expandable: true` the card closes to the picked option. A tap opens it, and a pick closes it again. It opens in place, or with `expand_mode: dialog` in a popover beside it. On a small screen that's a bottom sheet, and on a Home Assistant older than 2026.5 it can be a dialog in the middle of the page. Escape closes it too, and so does the browser's back button unless it's open in place.
 
 | Light                                                                                                                                                                                                                       | Dark                                                                                                                                     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -189,10 +189,10 @@ features:
 
 It takes the card's options, except the title's and `background`. `entity` is the tile's, unless it's set. Two defaults differ, as a tile has one low row for each feature:
 
-- `layout` is `chips`, on one line that scrolls sideways. With `expandable` it's `grid`, for the options over the page.
+- `layout` is `chips`, on one line that scrolls sideways. With `expandable` it's `grid`, for the options in the popover.
 - `expand_mode` is `dialog`.
 
-A `grid` with `show_label: false` fits in the row as well. Everything else needs the tile's height set to automatic (`grid_options: rows: auto`). In a tile with a fixed height that's too low, it's one line that scrolls sideways, and opens over the page.
+A `grid` with `show_label: false` fits in the row as well. Everything else needs the tile's height set to automatic (`grid_options: rows: auto`). In a tile with a fixed height that's too low, it's one line that scrolls sideways, and opens in the popover or the bottom sheet.
 
 ## Blinds
 
