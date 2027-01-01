@@ -117,6 +117,10 @@ const TICKS = [5, 20, 35, 50, 65, 80, 95];
 /** How far the knob on a drawing travels, of the drawing's height. */
 const KNOB_TRAVEL = 0.68;
 
+/** Only a name opens a cover's own page, the other place to stop it. */
+const showsStop = (config?: BlindsCardConfig) =>
+  config?.show_stop !== false || config.show_name === false;
+
 @customElement("blinds-card")
 export class BlindsCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
@@ -241,7 +245,7 @@ export class BlindsCard extends LitElement {
     const drag = this._drags[config.entity];
     const asked = this._pending.get(config.entity)?.value;
     const actions = partActions(config, stateObj);
-    const showsStop = this._config?.show_stop !== false;
+    const stopShown = showsStop(this._config);
 
     return {
       config,
@@ -250,10 +254,10 @@ export class BlindsCard extends LitElement {
       position,
       wanted: available ? (drag ?? asked ?? position) : undefined,
       dragging: drag !== undefined,
-      actions: showsStop
+      actions: stopShown
         ? actions
         : actions?.filter((action) => action !== "stop"),
-      stops: showsStop && canStop(config, stateObj),
+      stops: stopShown && canStop(config, stateObj),
     };
   }
 
@@ -280,7 +284,7 @@ export class BlindsCard extends LitElement {
       class=${classMap({
         [layout]: true,
         bare: config.background === "none",
-        "no-stops": config.show_stop === false,
+        "no-stops": !showsStop(config),
       })}
       style=${config.color ? styleMap({ "--blinds-color": themeColor(config.color) }) : nothing}
       ?inert=${this.preview}

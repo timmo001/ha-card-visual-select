@@ -176,6 +176,24 @@ describe("a part", () => {
     ]);
   });
 
+  it("can be stopped where nothing leads to the cover's own page", async () => {
+    const created = document.createElement("blinds-card");
+    created.setConfig({
+      type: "custom:blinds-card",
+      show_name: false,
+      show_stop: false,
+      parts: [{ entity: COVER, name: "Left", kind: "tilt" }],
+    });
+    await show(created, false);
+
+    expect(created.renderRoot.querySelector(".name")).toBeNull();
+    inside(created.renderRoot, '[aria-label="Stop Left"]').click();
+
+    expect(callService.mock.calls).toEqual([
+      ["cover", "stop_cover_tilt", {}, { entity_id: COVER }],
+    ]);
+  });
+
   it("isn't sent where it is, or twice to one place", async () => {
     const shown = await showTwo();
     const slider = inside(shown.renderRoot, "visual-cards-slider");
