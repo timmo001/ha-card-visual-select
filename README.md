@@ -228,14 +228,14 @@ setting:
 | `show_icon`, `icon` | `show_icon: true` puts an icon before the title: a blind, or `icon`                                                                                                                                                                 |
 | `show_name`         | `false` leaves out the covers' names                                                                                                                                                                                                |
 | `show_position`     | `false` leaves out the percentages                                                                                                                                                                                                  |
-| `show_stop`         | `false` leaves out the stop buttons. A moving blind can then only be stopped from its own page                                                                                                                                      |
+| `show_stop`         | `false` leaves out the stop buttons. A moving blind can then only be stopped from its own page, which its name opens, so with `show_name: false` the stop buttons stay                                                              |
 | `show_ticks`        | `false` leaves out the small slats along the sliders                                                                                                                                                                                |
 | `color`             | The colour of the sliders, the stop buttons and the picked option. Default: the theme's colour for covers                                                                                                                           |
 | `background`        | `none` takes away the card's background, border and shadow                                                                                                                                                                          |
 
 - Slats are drawn level from 40 to 50, closed downwards at 0 and closed upwards at 100.
 - A slider sends once, when a drag is let go. A tap or a click sends nothing, and Escape cancels a drag.
-- A cover that supports stop always has a stop button, with its value on it, unless `show_stop` is `false`.
+- A cover that supports stop always has a stop button, with its value on it, unless `show_stop` is `false` and the covers' names show.
 - A cover that doesn't say its position, or can't be put at one, has the open, stop and close buttons it supports instead.
 - Removing a cover in the editor leaves its numbers in the options' pictures. They aren't drawn, and come back if the cover is added again.
 - On a touch screen, sliders and drawings are dragged by their knob. Anywhere else on them scrolls the page.
@@ -243,9 +243,9 @@ setting:
 
 ### Make it your own
 
-| Light                                                                                                                                                                                                                                                                                   | Dark                                                                                                                                    |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| ![Two blinds cards: one titled Studio with an icon, orange sliders and the setting closed below the blinds, and one without a background, its hanging slats gathered on the right](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/blinds-options-light.png) | ![The same cards in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/blinds-options-dark.png) |
+| Light                                                                                                                                                                                                                                                                                              | Dark                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Two blinds cards: one titled Studio with an icon, orange stop buttons and an orange setting closed below the blinds, and one without a background, its hanging slats gathered on the right](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/blinds-options-light.png) | ![The same cards in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/blinds-options-dark.png) |
 
 ```yaml
 type: custom:blinds-card
