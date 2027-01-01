@@ -7,7 +7,7 @@
  * @module
  */
 import { mdiClose } from "@mdi/js";
-import { css, html, LitElement } from "lit";
+import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { around } from "../ha/types";
 import { onEntry } from "./back";
@@ -37,6 +37,17 @@ export const hasParts = () => {
   );
 };
 
+/** Whether what a popover opened beside has left the screen. */
+const hasLeft = (popover: Element) => {
+  if (!("anchor" in popover && popover.anchor instanceof Element)) {
+    return false;
+  }
+
+  const { top, bottom } = popover.anchor.getBoundingClientRect();
+
+  return bottom < 0 || top > window.innerHeight;
+};
+
 /** The open ones that keep the page from scrolling. */
 const locks = new Set<VisualCardsOver>();
 
@@ -64,7 +75,8 @@ const lockPage = () => {
  * Open for as long as it's in the page. `leave` asks to close it, with the
  * event it comes from: a press, or Escape. It goes at once, without the parts'
  * own animation: until that ends no press reaches the page, also not on a
- * Stop button. `shown` comes once it's there.
+ * Stop button. `shown` comes once it's there, and `gone` asks to close it as
+ * what was pressed has left the screen.
  */
 @customElement("visual-cards-over")
 export class VisualCardsOver extends LitElement {
@@ -72,8 +84,8 @@ export class VisualCardsOver extends LitElement {
 
   @property() public closeLabel = "Close";
 
-  /** Where it goes. Not the element itself: the popover would change its ARIA. */
-  @property({ attribute: false }) public place = () => new DOMRect();
+  /** What was pressed, which it opens beside. */
+  @property({ attribute: false }) public opener = (): Element => this;
 
   /** Keeps the page still while the popover is open. The sheet always does. */
   @property({ attribute: false }) public lockScroll = false;
@@ -90,7 +102,25 @@ export class VisualCardsOver extends LitElement {
 
   private _narrow = matchMedia(NARROW);
 
-  private _anchor = { getBoundingClientRect: () => this.place() };
+  /** Not the element itself: the popover would change its ARIA. */
+  private _anchor = {
+    getBoundingClientRect: () => this.opener().getBoundingClientRect(),
+  };
+
+  private _inSight = new IntersectionObserver((entries) => {
+    const last = entries[entries.length - 1];
+
+    if (last.isIntersecting) {
+      return;
+    }
+
+    if (last.target === this.opener()) {
+      this._tell("gone");
+    } else {
+      // It was only drawn again
+      this._watch();
+    }
+  });
 
   private _visible = false;
 
@@ -113,6 +143,7 @@ export class VisualCardsOver extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("wa-hide", this._keepAround, true);
     this._narrow.removeEventListener("change", this._narrowed);
+    this._inSight.disconnect();
 
     if (this._frame !== undefined) {
       cancelAnimationFrame(this._frame);
@@ -131,6 +162,12 @@ export class VisualCardsOver extends LitElement {
       this._frame = requestAnimationFrame(() => {
         this._popoverOpen = true;
       });
+    }
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has("covered") || changed.has("lockScroll")) {
+      this._watch();
     }
   }
 
@@ -179,8 +216,17 @@ export class VisualCardsOver extends LitElement {
     </wa-popover>`;
   }
 
-  private _tell(name: "shown" | "leave", detail?: Event) {
+  private _tell(name: "shown" | "leave" | "gone", detail?: Event) {
     this.dispatchEvent(new CustomEvent(name, { detail }));
+  }
+
+  /** Not under a question: that's answered first. */
+  private _watch() {
+    this._inSight.disconnect();
+
+    if (this._visible && !this._small && !this.lockScroll && !this.covered) {
+      this._inSight.observe(this.opener());
+    }
   }
 
   /** From the part itself, not from one around or inside it. */
@@ -213,6 +259,8 @@ export class VisualCardsOver extends LitElement {
         locks.add(this);
         unlock ??= lockPage();
       }
+
+      this._watch();
     }
 
     // The part moves the focus itself in the next frame, so this asks for one
@@ -264,6 +312,7 @@ export class VisualCardsOver extends LitElement {
   /**
    * A popover closes every other one as it opens, also one this is in. Once
    * it's narrow this is never a popover, and one around it closes by itself.
+   * So does one whose tile has left the screen, with this in it.
    */
   private _keepAround = (ev: Event) => {
     if (this._narrow.matches) {
@@ -276,7 +325,8 @@ export class VisualCardsOver extends LitElement {
       popover instanceof Element &&
       popover.localName === "wa-popover" &&
       popover !== this._part &&
-      around(this).includes(popover)
+      around(this).includes(popover) &&
+      !hasLeft(popover)
     ) {
       ev.preventDefault();
     }

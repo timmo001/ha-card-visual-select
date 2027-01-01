@@ -357,7 +357,7 @@ export class VisualCardsOptions extends LitElement {
   private _byPerson = false;
 
   /** Just opened or closed, by a pointer or by the keyboard. */
-  private _turned?: "pointer" | "keyboard" | "escape";
+  private _turned?: "pointer" | "keyboard" | "escape" | "gone";
 
   private _pressedOutside = false;
 
@@ -933,7 +933,8 @@ export class VisualCardsOptions extends LitElement {
     const find = (selector: string) => inside(this.renderRoot, selector)[0];
 
     if (!this._open) {
-      find(".opener")?.focus();
+      // The page stays where it was scrolled to
+      find(".opener")?.focus({ preventScroll: this._turned === "gone" });
 
       return;
     }
@@ -1172,10 +1173,11 @@ export class VisualCardsOptions extends LitElement {
         class="opened"
         .label=${this.label}
         .closeLabel=${close}
-        .place=${this._openerPlace}
+        .opener=${this._opener}
         .lockScroll=${this.config.lock_scroll === true}
         .covered=${this._asking !== undefined}
         @leave=${(ev: CustomEvent<Event | null>) => this._turn(false, ev.detail ?? undefined)}
+        @gone=${this._gone}
         @shown=${this._overShown}
       >
         <div class="room">${this._renderGroup(options, look, picked)}</div>
@@ -1372,8 +1374,13 @@ export class VisualCardsOptions extends LitElement {
 
   private _close = (ev: Event) => this._turn(false, ev);
 
-  private _openerPlace = () =>
-    (inside(this.renderRoot, ".opener")[0] ?? this).getBoundingClientRect();
+  /** What was pressed has left the screen. */
+  private _gone = () => {
+    this._turn(false);
+    this._turned = "gone";
+  };
+
+  private _opener = () => inside(this.renderRoot, ".opener")[0] ?? this;
 
   /** A popover would take a press on the question for one outside it. */
   private _keepIn = (ev: Event) => ev.stopPropagation();
