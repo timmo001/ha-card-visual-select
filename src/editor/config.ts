@@ -320,6 +320,12 @@ export const hasTicks = ({ layout, slats, parts = [] }: BlindsConfig) =>
   ((layout ?? "drawing") !== "drawing" || slats === "vertical") &&
   parts.some(({ kind }) => kind === "tilt");
 
+/** Without the names the Stop buttons always show, whatever `show_stop` says. */
+export const withStops = (config: BlindsConfig): BlindsConfig =>
+  config.show_name === false
+    ? withValue(config, "show_stop", undefined)
+    : config;
+
 /** As `withLook`, for what only the blinds card has. */
 export const withBlinds = (
   before: BlindsConfig,
@@ -352,7 +358,7 @@ export const withBlinds = (
     result = withValue(result, "show_ticks", undefined);
   }
 
-  return result;
+  return withStops(result);
 };
 
 export const moved = <Item>(items: Item[], from: number, to: number) => {

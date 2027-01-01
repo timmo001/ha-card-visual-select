@@ -40,6 +40,7 @@ export interface Field<Config> {
   default?: string;
   helper?: string;
   required?: boolean;
+  disabled?: boolean;
   selector: Selector;
 }
 

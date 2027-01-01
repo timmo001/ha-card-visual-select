@@ -45,6 +45,8 @@ export const words = {
   positions: "Show the positions",
   stops: "Show the Stop buttons",
   stopsHint: "Off, a moving blind can only be stopped from its own page.",
+  stopsStay:
+    "Always on while the names are hidden: only a name opens a blind's own page.",
   ticks: "Show the slats along the sliders",
   hidden: {
     show_name: "No names",

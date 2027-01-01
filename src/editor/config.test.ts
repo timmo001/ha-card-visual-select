@@ -320,6 +320,23 @@ it("drops what the blinds card no longer shows, and what it does anyway", () => 
   ).toEqual({ ...bare, setting });
 });
 
+it("drops show_stop while the names are hidden, as the buttons stay", () => {
+  const written: BlindsConfig = {
+    type: "custom:blinds-card",
+    show_stop: false,
+  };
+
+  const unnamed = { type: written.type, show_name: false };
+
+  expect(withBlinds(written, { ...written, show_name: false })).toEqual(
+    unnamed
+  );
+
+  expect(withBlinds(unnamed, { ...unnamed, show_stop: false })).toEqual(
+    unnamed
+  );
+});
+
 describe("asking before a pick", () => {
   it("saves only what differs from the select", () => {
     expect(withAsking(undefined, { asks: true })).toBe(true);

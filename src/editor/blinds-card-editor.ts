@@ -14,6 +14,7 @@ import {
   hasTicks,
   withBlinds,
   withFirstSlide,
+  withStops,
   withValue,
   type BlindsConfig,
 } from "./config";
@@ -36,13 +37,14 @@ const CARD: Field<BlindsConfig>[] = [
   { name: "color", label: words.color, selector: { ui_color: {} } },
 ];
 
-const SHOW: Field<BlindsConfig>[] = [
+const showFields = (stopsStay: boolean): Field<BlindsConfig>[] => [
   { name: "show_name", label: words.coverNames, selector: { boolean: {} } },
   { name: "show_position", label: words.positions, selector: { boolean: {} } },
   {
     name: "show_stop",
     label: words.stops,
-    helper: words.stopsHint,
+    helper: stopsStay ? words.stopsStay : words.stopsHint,
+    disabled: stopsStay,
     selector: { boolean: {} },
   },
 ];
@@ -93,6 +95,8 @@ export class BlindsCardEditor extends LitElement {
 
     const { parts = [], setting, slats = "horizontal", stack_side } = config;
     const ticks = hasTicks(config);
+    const shown = withStops(config);
+    const show = showFields(config.show_name === false);
 
     const changeSetting = (changed: SelectConfig | undefined) =>
       this._change(withValue(config, "setting", changed));
@@ -165,9 +169,9 @@ export class BlindsCardEditor extends LitElement {
         <visual-cards-panel
           .header=${words.shown}
           .icon=${mdiEyeOutline}
-          .summary=${showSummary(config, ticks)}
+          .summary=${showSummary(shown, ticks)}
         >
-          ${form(hass, config, ticks ? [...SHOW, TICKS] : SHOW, this._change, BLINDS_DEFAULTS)}
+          ${form(hass, shown, ticks ? [...show, TICKS] : show, this._change, BLINDS_DEFAULTS)}
         </visual-cards-panel>
       </section>
       ${cardPanel(hass, config, this._change, CARD)}
