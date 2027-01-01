@@ -88,11 +88,15 @@ cards:
           picture:
             cover.left: 0
             cover.right: 0
-  # Closed to the picked option, and opened in place by a tap
+  # Closed to the picked option, and opened in place by a tap. The picked option
+  # comes first at each opening, and Away asks before it's picked
   - type: custom:visual-select-card
     entity: input_select.scene
     name: Scene
+    show_icon: true
+    icon: mdi:palette
     expandable: true
+    selected_first: true
     options:
       - option: Morning
         icon: mdi:weather-sunset
@@ -107,21 +111,62 @@ cards:
         icon: mdi:weather-night
       - option: Away
         icon: mdi:home-export-outline
+        confirmation: The lights go out too.
   - type: custom:visual-select-card
     entity: input_select.scene
     name: Scene as chips
     layout: chips
+    color_unselected: true
     options:
       - option: Morning
         icon: mdi:weather-sunset
+        color: orange
       - option: Reading
         icon: mdi:book-open-variant
+        color: green
       - option: Film
         icon: mdi:movie-open
         color: deep-purple
       - option: Dinner
         icon: mdi:silverware-fork-knife
+        color: red
       - option: Night
         icon: mdi:weather-night
+        color: indigo
       - option: Away
         icon: mdi:home-export-outline
+        color: teal
+  # The setting below the blinds and closed, with a title and a color
+  - type: custom:blinds-card
+    name: Studio
+    show_icon: true
+    color: orange
+    layout: compact
+    setting_position: bottom
+    parts:
+      - entity: cover.left
+        name: Left
+        kind: tilt
+      - entity: cover.right
+        name: Right
+        kind: tilt
+    setting:
+      entity: input_select.blinds
+      expandable: true
+      options:
+        - option: Open
+          picture:
+            cover.left: 45
+            cover.right: 45
+        - option: Shade
+          picture:
+            cover.left: 40
+            cover.right: 15
+        - option: Privacy
+          picture:
+            cover.left: 20
+            cover.right: 20
+        - option: Closed
+          picture:
+            cover.left: 0
+            cover.right: 0
