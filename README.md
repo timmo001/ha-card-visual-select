@@ -193,6 +193,8 @@ It takes the card's options, except the title's and `background`. `entity` is th
 - `layout` is `chips`, on one line that scrolls sideways. With `expandable` it's `grid`, for the options in the popover.
 - `expand_mode` is `dialog`.
 
+Closed, it looks like Home Assistant's own select feature, with the option's icon or picture before its name. `color` only colours that icon or picture.
+
 A `grid` with `show_label: false` fits in the row as well. Everything else needs the tile's height set to automatic (`grid_options: rows: auto`). In a tile with a fixed height that's too low, it's one line that scrolls sideways, and opens in the popover or the bottom sheet.
 
 ## Blinds

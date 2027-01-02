@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { mdiChevronDown, mdiChevronUp, mdiClose } from "@mdi/js";
+import { mdiChevronDown, mdiChevronUp, mdiClose, mdiMenuDown } from "@mdi/js";
 import {
   css,
   html,
@@ -1132,9 +1132,12 @@ export class VisualCardsOptions extends LitElement {
     const pictured = config && look.pictures && hasPicture(config);
     const labelled = look.labels || !pictured;
 
+    // In a tile it looks like Home Assistant's own select, with nothing picked
+    const plain = alone && this.tile;
+
     const opener = html`<button
       type="button"
-      class=${classMap({ option: true, opener: true, picked: shown && Boolean(known), more: !alone })}
+      class=${classMap({ option: true, opener: true, picked: shown && Boolean(known) && !plain, more: !alone })}
       style=${shown && config?.color ? styleMap({ "--option-color": themeColor(config.color) }) : nothing}
       aria-expanded=${this._open}
       aria-haspopup=${this._over ? "dialog" : nothing}
@@ -1148,12 +1151,12 @@ export class VisualCardsOptions extends LitElement {
             ${labelled ? html`<span class="label" data-text=${name}>${name}</span>` : nothing}`
           : html`${drawIcon(mdiChevronDown)}<span class="label">${more}</span>`
       }
-      ${(alone && !this.titled) || (!alone && shown) ? drawIcon(mdiChevronDown) : nothing}
+      ${(alone && !this.titled) || (!alone && shown) ? drawIcon(plain ? mdiMenuDown : mdiChevronDown) : nothing}
     </button>`;
 
     return alone
       ? html`<div
-          class=${`group list closed ${look.size} ${this.tile ? "tile" : ""} ${labelled ? "" : "unnamed"}`}
+          class=${`group list closed ${look.size} ${this.tile ? "tile" : ""} ${labelled ? "" : "unnamed"} ${this._stateObj?.state === "unavailable" ? "unavailable" : ""}`}
           style=${this._groupStyle}
         >
           ${opener}
@@ -2045,8 +2048,7 @@ export class VisualCardsOptions extends LitElement {
       margin-top: -4px;
       flex-wrap: nowrap;
     }
-    .tile.line .option,
-    .tile.closed .option {
+    .tile.line .option {
       box-sizing: border-box;
       min-height: var(--row);
       height: var(--row);
@@ -2064,19 +2066,6 @@ export class VisualCardsOptions extends LitElement {
     .tile.unnamed .picture {
       max-width: none;
     }
-    .tile.closed {
-      --picture-width: 38px;
-      --picture-height: 30px;
-      --icon-size: 24px;
-    }
-    .tile.closed .option {
-      gap: 8px;
-      padding-inline: 8px;
-    }
-    .tile.closed ha-icon {
-      width: auto;
-      min-width: 28px;
-    }
     .tile.chips .option {
       flex: none;
       flex-direction: row;
@@ -2090,8 +2079,7 @@ export class VisualCardsOptions extends LitElement {
     .tile.chips .option::before {
       content: none;
     }
-    .tile.chips .label,
-    .tile.closed .label {
+    .tile.chips .label {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -2101,6 +2089,91 @@ export class VisualCardsOptions extends LitElement {
       overflow: hidden;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
+    }
+
+    /*
+     * Closed in a tile, it's Home Assistant's own select: these are the styles
+     * of its ha-control-select-menu, as its tile features set them
+     */
+    .tile.closed {
+      --picture-width: 25px;
+      --picture-height: 20px;
+      --icon-size: 20px;
+    }
+    .tile.closed .option {
+      z-index: 0;
+      box-sizing: border-box;
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 10px;
+      width: 100%;
+      height: var(--row);
+      min-height: 0;
+      padding: 6px 10px;
+      overflow: hidden;
+      border: none;
+      border-radius: var(--feature-border-radius, 12px);
+      outline: none;
+      background: none;
+      font-family: var(--ha-font-family-body, inherit);
+      font-weight: var(--ha-font-weight-normal, 400);
+      line-height: normal;
+      letter-spacing: 0.25px;
+      user-select: none;
+      transition:
+        box-shadow 180ms ease-in-out,
+        color 180ms ease-in-out;
+    }
+    .tile.closed .option:focus-visible {
+      box-shadow: 0 0 0 2px var(--feature-color, var(--primary-color));
+    }
+    /* Painted over the name, as theirs is, and below the icon and the arrow */
+    .tile.closed .option::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: var(--disabled-color);
+      opacity: 0.2;
+      transition: background-color 180ms ease-in-out;
+    }
+    .tile.closed .option:hover::before {
+      background-color: var(--ha-color-on-neutral-quiet);
+    }
+    .tile.closed.unavailable .option {
+      color: var(--disabled-color);
+    }
+    .tile.closed .label {
+      flex: 1;
+      overflow: hidden;
+      font-weight: inherit;
+      line-height: inherit;
+      text-align: start;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    /* Theirs keeps the gap of an icon that isn't there */
+    .tile.closed .label:first-child {
+      margin-inline-start: 10px;
+    }
+    .tile.closed :is(.picture, ha-icon, img, .sign) {
+      position: relative;
+      flex: none;
+    }
+    .tile.closed :is(.picture, ha-icon) {
+      max-width: none;
+      fill: var(--option-color, currentColor);
+      color: var(--option-color, currentColor);
+    }
+    .tile.closed ha-icon {
+      width: auto;
+    }
+    .tile.closed .arrow {
+      stroke: var(--option-color, currentColor);
+    }
+    .tile.closed .sign {
+      width: 20px;
+      height: 20px;
+      color: inherit;
     }
 
     /* Here the browser takes away the tint and the color of the border */
@@ -2118,6 +2191,15 @@ export class VisualCardsOptions extends LitElement {
         fill: HighlightText;
         color: HighlightText;
       }
+      .tile.closed .option {
+        border: 1px solid ButtonBorder;
+      }
+      .tile.closed .option::before {
+        content: none;
+      }
+      .tile.closed .option:focus-visible {
+        outline: 2px solid Highlight;
+      }
       dialog {
         border: 1px solid CanvasText;
       }
@@ -2126,7 +2208,9 @@ export class VisualCardsOptions extends LitElement {
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      .option {
+      .option,
+      .tile.closed .option,
+      .tile.closed .option::before {
         transition: none;
       }
     }
