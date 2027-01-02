@@ -2065,8 +2065,13 @@ export class VisualCardsOptions extends LitElement {
       --radius: var(--feature-border-radius, 12px);
       gap: 0;
       border-radius: var(--radius);
-      background: color-mix(in srgb, var(--disabled-color) 20%, transparent)
-        content-box;
+      background: rgb(128 128 128 / 20%) content-box;
+    }
+    @supports (color: color-mix(in srgb, red 20%, transparent)) {
+      .tile.buttons {
+        background: color-mix(in srgb, var(--disabled-color) 20%, transparent)
+          content-box;
+      }
     }
     /* Rounded inside its room for the focus ring */
     .tile.buttons.sideways {
@@ -2080,6 +2085,7 @@ export class VisualCardsOptions extends LitElement {
       background: none;
       font-weight: var(--ha-font-weight-medium, 500);
       user-select: none;
+      -webkit-user-select: none;
     }
     @media (hover: hover) {
       .tile.buttons .option:hover:not(:disabled) {
@@ -2214,6 +2220,7 @@ export class VisualCardsOptions extends LitElement {
       line-height: normal;
       letter-spacing: 0.25px;
       user-select: none;
+      -webkit-user-select: none;
       transition:
         box-shadow 180ms ease-in-out,
         color 180ms ease-in-out;
