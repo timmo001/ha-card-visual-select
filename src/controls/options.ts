@@ -2137,7 +2137,7 @@ export class VisualCardsOptions extends LitElement {
       transition: background-color 180ms ease-in-out;
     }
     .tile.closed .option:hover::before {
-      background-color: var(--ha-color-on-neutral-quiet);
+      background-color: var(--ha-color-on-neutral-quiet, var(--disabled-color));
     }
     .tile.closed.unavailable .option {
       color: var(--disabled-color);
