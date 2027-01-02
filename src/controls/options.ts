@@ -1134,6 +1134,7 @@ export class VisualCardsOptions extends LitElement {
 
     // In a tile it looks like Home Assistant's own select, with nothing picked
     const plain = alone && this.tile;
+    const arrow = this.tile ? mdiMenuDown : mdiChevronDown;
 
     const opener = html`<button
       type="button"
@@ -1149,9 +1150,9 @@ export class VisualCardsOptions extends LitElement {
         shown
           ? html`${pictured ? this._renderPicture(config) : nothing}
             ${labelled ? html`<span class="label" data-text=${name}>${name}</span>` : nothing}`
-          : html`${drawIcon(mdiChevronDown)}<span class="label">${more}</span>`
+          : html`${drawIcon(arrow)}<span class="label">${more}</span>`
       }
-      ${(alone && !this.titled) || (!alone && shown) ? drawIcon(plain ? mdiMenuDown : mdiChevronDown) : nothing}
+      ${(alone && !this.titled) || (!alone && shown) ? drawIcon(arrow) : nothing}
     </button>`;
 
     return alone
@@ -1270,7 +1271,7 @@ export class VisualCardsOptions extends LitElement {
         )}
       </style>
       <div
-        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this._waiting === undefined ? "" : "waiting"} ${this.config.color_unselected === true ? "colored" : ""} ${this.config.expandable || tile || row || look.layout === "chips" ? "steady" : ""}`}
+        class=${`group ${look.layout} ${look.size} ${look.labels ? "" : "unnamed"} ${look.pictures ? "" : "bare"} ${row ? "sideways" : ""} ${tile ? "tile buttons" : ""} ${look.line ? "line" : ""} ${opener ? "first" : ""} ${this._waiting === undefined ? "" : "waiting"} ${this.config.color_unselected === true ? "colored" : ""} ${this.config.expandable || tile || row || look.layout === "chips" ? "steady" : ""}`}
         style=${this._groupStyle}
         ?inert=${this._waiting !== undefined}
         tabindex=${row ? -1 : nothing}
@@ -2043,21 +2044,10 @@ export class VisualCardsOptions extends LitElement {
     .tile {
       --row: var(--feature-height, 42px);
     }
-    .tile.line,
-    .tile.chips {
-      margin-top: -4px;
-      flex-wrap: nowrap;
-    }
-    .tile.line .option {
-      box-sizing: border-box;
-      min-height: var(--row);
-      height: var(--row);
-      padding-block: 0;
-    }
     .tile.unnamed {
       --picture-width: 31px;
       --picture-height: 24px;
-      --icon-size: 24px;
+      --icon-size: 20px;
     }
     .tile.unnamed .option {
       min-width: 44px;
@@ -2066,29 +2056,133 @@ export class VisualCardsOptions extends LitElement {
     .tile.unnamed .picture {
       max-width: none;
     }
-    .tile.chips .option {
-      flex: none;
+
+    /*
+     * Not closed, it's the "Buttons" style of Home Assistant's own select:
+     * these are the styles of its ha-control-select
+     */
+    .tile.buttons {
+      --radius: var(--feature-border-radius, 12px);
+      gap: 0;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--disabled-color) 20%, transparent)
+        content-box;
+    }
+    /* Rounded inside its room for the focus ring */
+    .tile.buttons.sideways {
+      border-radius: calc(var(--radius) + 4px);
+    }
+    .tile.buttons .option {
+      --color: var(--option-color, var(--feature-color, var(--primary-color)));
+      border: none;
+      border-radius: var(--radius);
+      outline: none;
+      background: none;
+      font-weight: var(--ha-font-weight-medium, 500);
+      user-select: none;
+    }
+    @media (hover: hover) {
+      .tile.buttons .option:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--color) 20%, transparent);
+      }
+    }
+    .tile.buttons .option[data-held]:not(:disabled) {
+      background: color-mix(in srgb, var(--color) 35%, transparent);
+    }
+    .tile.buttons .option.picked,
+    .tile.buttons .option.picked:hover:not(:disabled) {
+      box-shadow: none;
+      background: var(--color);
+      color: white;
+    }
+    /* A light color of its own gets dark text, if the browser can tell */
+    @supports (color: oklch(from red l c h)) {
+      .tile.buttons .option.picked {
+        --on-color: oklch(
+          from var(--option-color) clamp(0.2, (0.75 - l) * 1000, 1) 0 0
+        );
+        color: var(--on-color, white);
+      }
+    }
+    .tile.buttons .option.picked[data-held]:not(:disabled) {
+      background: color-mix(in srgb, var(--color) 80%, transparent);
+    }
+    .tile.buttons .option:focus-visible {
+      box-shadow: 0 0 0 2px var(--color);
+    }
+    .tile.buttons .option:disabled {
+      --color: var(--disabled-color);
+      opacity: 1;
+      color: var(--disabled-color);
+    }
+    .tile.buttons .option.picked:disabled {
+      color: white;
+    }
+    .tile.buttons :is(.picture, ha-icon) {
+      fill: currentColor;
+      color: inherit;
+    }
+    .tile.buttons .arrow {
+      stroke: currentColor;
+    }
+    .tile.buttons .sign {
+      width: 20px;
+      height: 20px;
+    }
+    .tile.buttons :is(.label, .sign) {
+      color: inherit;
+      font-weight: inherit;
+    }
+
+    .tile.buttons.row .option {
+      flex: 1 0 auto;
+      max-width: none;
+    }
+
+    /* All as wide as each other, until there's no room for the names */
+    .tile.line {
+      flex-wrap: nowrap;
+    }
+    .tile.line .option {
+      box-sizing: border-box;
+      flex: 1 0 0;
       flex-direction: row;
-      gap: 6px;
-      width: max-content;
-      max-width: min(200px, 100%);
-      padding-block: 0;
-      padding-inline: 8px 12px;
-      border-radius: calc(var(--row) / 2);
+      width: auto;
+      min-width: max-content;
+      max-width: none;
+      height: var(--row);
+      min-height: 0;
+      padding: 0 6px;
     }
-    .tile.chips .option::before {
-      content: none;
+    /* 44 px with an icon, for a finger */
+    .tile.line.unnamed .option {
+      padding-inline: 12px;
     }
-    .tile.chips .label {
+    /* Its columns are at least as wide */
+    .tile.line.grid .option {
+      min-width: 0;
+      padding-inline: 4px;
+    }
+    .tile.line .label {
+      min-width: 24px;
+      max-width: min(160px, 100cqi - 60px);
       overflow: hidden;
+      font-size: inherit;
+      line-height: var(--ha-line-height-condensed, 1.2);
       white-space: nowrap;
       text-overflow: ellipsis;
     }
-    .tile.unnamed .label {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+    .tile.line .label:only-child {
+      min-width: 32px;
+    }
+    .tile.line :is(.picture, ha-icon, img):not(:last-child) {
+      margin-inline-start: 4px;
+    }
+    .tile.line .label:not(:first-child) {
+      margin-inline-end: 4px;
+    }
+    .tile.chips .option::before {
+      content: none;
     }
 
     /*
@@ -2191,13 +2285,20 @@ export class VisualCardsOptions extends LitElement {
         fill: HighlightText;
         color: HighlightText;
       }
-      .tile.closed .option {
+      .tile.closed .option,
+      .tile.buttons .option {
         border: 1px solid ButtonBorder;
+      }
+      .tile.buttons .option.picked,
+      .tile.buttons .option.picked:hover:not(:disabled) {
+        background: Highlight;
+        color: HighlightText;
       }
       .tile.closed .option::before {
         content: none;
       }
-      .tile.closed .option:focus-visible {
+      .tile.closed .option:focus-visible,
+      .tile.buttons .option:focus-visible {
         outline: 2px solid Highlight;
       }
       dialog {

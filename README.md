@@ -184,16 +184,16 @@ features:
         icon: mdi:movie
 ```
 
-| Light                                                                                                                                                                                                                       | Dark                                                                                                                          |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| ![Three tiles with the feature: a row of chips, six icons without names, and one that is closed to the picked option of a blind](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/tile-light.png) | ![The same tiles in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/tile-dark.png) |
+| Light                                                                                                                                                                                                                         | Dark                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| ![Three tiles with the feature: a row of options, six icons without names, and one that is closed to the picked option of a blind](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/tile-light.png) | ![The same tiles in the dark theme](https://raw.githubusercontent.com/timmo001/ha-card-visual-select/main/docs/tile-dark.png) |
 
 It takes the card's options, except the title's and `background`. `entity` is the tile's, unless it's set. Two defaults differ, as a tile has one low row for each feature:
 
 - `layout` is `chips`, on one line that scrolls sideways. With `expandable` it's `grid`, for the options in the popover.
 - `expand_mode` is `dialog`.
 
-Closed, it looks like Home Assistant's own select feature, with the option's icon or picture before its name. `color` only colours that icon or picture.
+Closed, it looks like Home Assistant's own select feature, with the option's icon or picture before its name. `color` only colours that icon or picture. Otherwise it looks like that feature's buttons, with the picked option filled in the tile's colour or `color`.
 
 A `grid` with `show_label: false` fits in the row as well. Everything else needs the tile's height set to automatic (`grid_options: rows: auto`). In a tile with a fixed height that's too low, it's one line that scrolls sideways, and opens in the popover or the bottom sheet.
 
